@@ -6,7 +6,7 @@ Radio streams may contain the station's own advertisements.
 
 ## Add and listen to your songs
 
-1. Open Home and choose **Add songs** or **Add music folder**.
+1. Open **Library**, then **All songs**, and choose **Add songs** or **Add music folder**.
 2. Select audio files from your computer or phone. On browsers without folder
    selection, use **Add songs** to select individual files.
 3. Imported songs appear in **My songs**, ready to play. Albums, favorites,
@@ -26,12 +26,115 @@ the app and saved songs can open offline. Radio and other external sources need
 an internet connection. YouTube playback, search, movie previews, and their API
 functions have been removed.
 
+## Radio and online listening
+
+Raagam opens on **For You**, with a compact **Continue listening** radio card
+and favourite stations at the top. New listeners get featured stations they can
+play directly. Recent stations follow without repeating the current station or
+favourites. Song import lives in **Library**; a song-mix card appears when song
+favourites exist, with shuffle, repeat and discovery choices under **Mix options**.
+**Play my favourites** creates a song-only queue, skips unavailable local files,
+and offers sequential order or shuffle without repeats until the cycle completes.
+**Keep playing** repeats the queue; turning it off stops at the end. Sleep timers
+still stop playback. Favourites has the same one-tap song-mix action.
+
+For You includes playable recent songs, song resume, favourite stations and
+STR/Yuvan/Ilaiyaraaja/90s shortcuts built from actual song favourites. Discovery
+uses related songs already available in the library, based on liked-song metadata
+and explicit More/Less feedback. Hidden songs stay out of personal mixes without
+being deleted or unliked. Feedback applies the next time a mix is started.
+
+**Make it yours** saves an optional name, starting screen, background, larger-text
+mode, shuffle, repeat, keep-playing and volume on this device. Choose Ilaiyaraaja,
+a nature-inspired green gradient or plain dark. Resetting preferences also clears
+mix feedback, while keeping music, favourites and playlists. Playback waits for a
+user action after reopening. There is no account or cross-device preference sync.
+
+For You, Radio, Favourites, Search and Library have direct mobile tabs. Radio
+offers favourite/recent stations, a single station search and composer/era filters.
+Ajith Kumar has a dedicated station shortcut and search supports Ajithkumar,
+Ajith Kumar, Thala and Tamil spellings.
+Station hearts save favourites even before the station has been played.
+The player has large Previous/Play/Next controls; its radio view includes a
+station list, favourites and an explicit Off/15/30/60-minute sleep timer.
+
+**Online songs** searches Internet Archive recordings with licence metadata,
+then lets you open a recording and select individual songs. Online tracks use
+the existing music player, song queue, favourites, playlists and lock-screen
+controls. Source and licence links appear with the recording. Licence metadata
+is supplied by uploaders; it is not an independent rights verification, and
+commercial releases may be absent. No YouTube or commercial music subscription
+catalogue is integrated.
+Film songs has its own catalogue filter. Since freely shared film recordings are
+scarce, the page also offers shortcuts to Ajith, Ilaiyaraaja and 90s live radio.
+Simbu Hits has a public station-page link, but its listed Zeno audio URL returned
+HTTP 401 on 21 October 2026, so it is not added to the playable queue.
+Find it using the **Simbu / STR** shortcut in Radio or by searching Silambarasan,
+Simbu or STR in either the Radio search or the main Search tab.
+
 ## Other library options
 
-Tamil radio retains the existing stations and playback controls. Optional
-Internet Archive discovery, podcasts, and a Subsonic-compatible personal server
+Tamil radio opens with featured 90s Tamil Melodies, Ilayaraja Radio, Raja FM,
+Rahmania, Mellisai FM, SouthRadios Ajith Radio and Yuvan Shankar Raja Radio streams,
+followed by Tamil stations from Radio Browser. YSR uses the broadcaster's direct
+HTTPS mount at `https://psrlive3.listenon.in/ysr?station=ysrradio`, verified to return
+AAC+ audio at 48 kbps on 15 December 2026. The station website's router redirects
+to HTTP, and its `psrlive2` server times out over HTTPS. Saved YSR favourites,
+queues, playlists and recent entries refresh to the working stream at playback.
+Search Yuvan, YSR, U1 or Tamil spellings to find it.
+Use the 90s, Ilaiyaraaja, Yuvan, Rahman, Melodies and Ajith Kumar filters, or search by name. Featured
+stations remain available if the directory is down; directory requests also try
+a second server. Only HTTPS streams are listed, and HLS stations appear only on
+browsers with native HLS support.
+
+Station cards and Now Playing show the broadcast bitrate and format. Choose
+**Highest bitrate first** to compare sources; bitrate alone does not guarantee
+clarity across different codecs or recordings. Audio plays directly without
+transcoding or artificial enhancement. The featured streams returned audio
+on 21 October 2026; their rates are snapshots from the response headers, while
+directory rates come from Radio Browser. Broadcasters may change their streams.
+Cards, station lists, home and the player share **Connecting**, **Live**,
+**Reconnecting**, **Paused** and **Unable to play** states. Live appears only once
+the audio starts playing. Radio reconnects to the same station up to three times
+after a disconnect or 12 seconds without playback progress. YSR retries use its
+verified HTTPS mounts on `psrlive1` and `psrlive4` before retrying the primary
+mount; stations without known alternatives reconnect to their original stream.
+Pausing or changing stations cancels pending retries. Resuming joins the live
+broadcast again. If recovery fails, **Retry** starts a fresh attempt and
+**Choose another station** opens the station browser, including from Now Playing.
+Yuvan and some other stations broadcast AAC/AAC+ audio. Embedded browsers such
+as VS Code's preview may lack the required decoder. Raagam checks AAC support
+before starting playback and recognizes missing-decoder errors: these show
+**Browser unsupported** with a **Copy app link** action instead of retrying and
+claiming the station is offline. Open that link in Chrome or Safari to listen.
+MP3 stations remain available in browsers without AAC support. Network failures
+in a browser that supports AAC still use the normal backup/retry flow.
+Lock-screen Next and Previous switch stations in the current radio queue and
+wrap at either end, regardless of song shuffle or repeat settings. A station
+opened alone (for example from Favorites) gets alternatives from the catalogue.
+The same station controls work in the app and through native media controls.
+
+Optional Internet Archive discovery, podcasts, and a Subsonic-compatible personal server
 remain accessible from My library. Use files and streams you have permission to
 access; importing files does not grant redistribution rights.
+
+## Visual theme
+
+Raagam keeps its name with a custom marigold record and rose broadcast-wave mark,
+the tagline "Tamil radio & music", and matching favicon and home-screen icons.
+Run `node scripts/make-icons.mjs` to regenerate the SVG and PNGs from one geometry
+definition. The app-icon foreground fits the maskable safe area.
+
+The radio banner and player backdrop use original AI-created tribute artwork
+featuring a young Ilaiyaraaja likeness based on the user-supplied studio portrait,
+a veena, violin, flute, piano and a misty lake setting, in black and white.
+The image was generated with the built-in image generation tool, then converted
+to an optimized JPEG for the app. Dark overlays keep text and controls readable;
+the banner uses different framing on phones. The bundled image is included in
+the offline app cache.
+
+Asset: `src/assets/ilayaraja-music-nature-v3-reference-bw.jpg`.
+Generation prompt: `src/assets/ilayaraja-music-nature-v3-reference-bw.prompt.txt`.
 
 ## Development and deployment
 

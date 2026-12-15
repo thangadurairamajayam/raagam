@@ -11,7 +11,7 @@ function offlineShell() {
       const dir = resolve(options.dir || "dist");
       const assets = readdirSync(resolve(dir, "assets")).map((name) => `/assets/${name}`).sort();
       const version = createHash("sha256").update(readFileSync(resolve(dir, "index.html"))).update(assets.join()).digest("hex").slice(0, 12);
-      const shell = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-180.png", ...assets];
+      const shell = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-180.png", "/icon-512.png", ...assets];
       const worker = readFileSync("public/sw.js", "utf8")
         .replace("raagam-shell-v3", `raagam-shell-${version}`)
         .replace('/* PRECACHE */ ["/"]', JSON.stringify(shell));

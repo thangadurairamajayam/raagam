@@ -13,6 +13,28 @@ const local = { id: "local:Album/song.mp3:128:99", filePath: "Album/song.mp3", f
   source: "local", title: "Song", src: "blob:audio", cover: "blob:cover" };
 const remote = { id: "archive:1", source: "archive", title: "Stream", src: "https://example.org/song.mp3" };
 
+test("saved Yuvan stations refresh their stream even when the library has an old copy", () => {
+  const src = "https://psrlive3.listenon.in/ysr?station=ysrradio";
+  const legacy = { id: "radio:featured:yuvan", source: "radio", live: true,
+    src: "https://webpermission.southradios.net/play/ysrradio", title: "Yuvan Shankar Raja Radio" };
+  saveQueue([legacy], 0);
+  saveFavorites([legacy]);
+  savePlaylists([{ id: "ysr-playlist", tracks: [legacy] }]);
+  const saved = [loadQueue().queue[0], loadFavorites()[0], loadPlaylists()[0].tracks[0]];
+  for (const entry of saved) {
+    assert.equal(resolveTrack(entry, []).src, src);
+    assert.equal(resolveTrack(entry, [legacy]).src, src);
+  }
+  for (const oldUrl of [legacy.src, "https://sentry.southradios.com/play/ysrradio?cb=123",
+    "https://psrlive2.listenon.in/ysr?cb=123&ah=expired"]) {
+    const entry = { ...legacy, id: "radio:directory-ysr", src: oldUrl };
+    assert.equal(resolveTrack(entry, [entry]).src, src);
+    assert.equal(resolveTrack(entry, []).id, entry.id, "preserve saved favourites and queue IDs");
+  }
+  assert.equal(legacy.src, "https://webpermission.southradios.net/play/ysrradio", "leave input untouched");
+  assert.equal(resolveTrack(remote, []), remote);
+});
+
 test("saved queue and favorites survive reload without dead blob URLs", () => {
   saveQueue([local, remote], 1);
   saveFavorites([local]);

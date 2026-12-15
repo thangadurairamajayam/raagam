@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { featuredStations, filterStations, directoryStations, searchStations, radioQuality, radioStreamSources, stepRadioStation, isSimbuQuery } from "./radio.js";
+
+const row = (overrides = {}) => ({ stationuuid: "test", name: "Tamil FM", language: "tamil", lastcheckok: 1,
+  url: "https://radio.example/live", bitrate: 128, codec: "MP3", ...overrides });
+
+test("90s and Ilaiyaraaja are available without the directory, including spelling aliases", () => {
+  assert.equal(featuredStations()[0].name, "90s Tamil Melodies");
+  for (const query of ["Ilaiyaraaja", "Ilayaraja", "இளையராஜா"]) {
+    assert.deepEqual(featuredStations(query).map((s) => s.name), ["Ilayaraja Radio", "Raja FM"]);
+  }
+  assert.ok(featuredStations("90’s").length > 0);
+  assert.equal(featuredStations("no such station").length, 0);
+  assert.ok(featuredStations().every((s) => s.src.startsWith("https://") && s.live && s.source === "radio"));
+});
+
+test("bitrate sorting and category filtering preserve the original featured order", () => {
+  const stations = featuredStations();
+  assert.equal(filterStations(stations, { sort: "bitrate" })[0].name, "Mellisai FM");
+  assert.equal(stations[0].name, "90s Tamil Melodies");
+  assert.equal(filterStations(stations, { category: "rahman" })[0].name, "Rahmania");
+  assert.equal(radioQuality({ bitrate: 0, codec: "" }), "Bitrate unknown");
+});
+
+test("Ajith actor aliases find the live station; Simbu searches offer the station website", () => {
+  for (const query of ["Ajith", "Ajithkumar", "Ajith Kumar", "Thala", "அஜித்", "அஜித்குமார்"]) {
+    assert.deepEqual(featuredStations(query).map(s => s.name), ["Ajith Radio"]);
+  }
+  assert.deepEqual(filterStations(featuredStations(), { category: "ajith" }).map(s => s.name), ["Ajith Radio"]);
+  for (const query of ["Simbu", "Silambarasan", "Silambarasan TR", "STR", "சிம்பு", "சிலம்பரசன்"]) assert.ok(isSimbuQuery(query));
+  assert.equal(isSimbuQuery("stream radio"), false);
+  assert.equal(isSimbuQuery("orchestra"), false);
+});
+
+test("Yuvan, YSR, U1 and Tamil aliases resolve to the featured YSR stream", () => {
+  for (const query of ["Yuvan", "YSR", "U1", "Yuvan Shankar", "Yuvan Shanker Raja", "YuvanShankarRaja", "யுவன்", "யுவன் சங்கர் ராஜா"]) {
+    assert.deepEqual(featuredStations(query).map(s => s.name), ["Yuvan Shankar Raja Radio"]);
+  }
+  assert.equal(filterStations(featuredStations(), { category: "yuvan" }).length, 1);
+  assert.equal(featuredStations("U1")[0].src, "https://psrlive3.listenon.in/ysr?station=ysrradio");
+});
+
+test("directory YSR router URLs use the secure mount and deduplicate against featured", async (t) => {
+  const legacy = row({ stationuuid: "ysr", name: "YSR Radio", url: "https://webpermission.southradios.net/play/ysrradio" });
+  assert.equal(directoryStations([legacy])[0].src, featuredStations("Yuvan")[0].src);
+  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => [legacy] }));
+  assert.equal((await searchStations({ query: "Yuvan" })).length, 1);
+});
+
+test("YSR backups use only HTTPS streams of the same station", () => {
+  const station = featuredStations("Yuvan")[0];
+  const sources = radioStreamSources(station);
+  assert.equal(sources.length, 3);
+  assert.equal(sources[0], station.src);
+  assert.ok(sources.every(src => new URL(src).protocol === "https:" && new URL(src).pathname === "/ysr"));
+  assert.deepEqual(radioStreamSources({ src: station.src, backupSources: [station.src, "http://insecure.example/live"] }), [station.src]);
+  assert.deepEqual(radioStreamSources({ src: "https://single.example/live" }), ["https://single.example/live"]);
+});
+
+test("station Next and Previous wrap through the selected radio queue", () => {
+  const stations = featuredStations().slice(0, 3);
+  assert.equal(stepRadioStation(stations, 0, 1).currentIndex, 1);
+  assert.equal(stepRadioStation(stations, 2, 1).currentIndex, 0);
+  assert.equal(stepRadioStation(stations, 0, -1).currentIndex, 2);
+  assert.equal(stepRadioStation(stations, 1, 1).queue, stations);
+});
+
+test("station opened alone gets alternatives without duplicate IDs or streams", () => {
+  const [first, second] = featuredStations();
+  const next = stepRadioStation([first], 0, 1, [first, { ...first, id: "same-stream" }, second]);
+  assert.equal(next.queue[next.currentIndex].id, second.id);
+  assert.equal(next.queue.length, featuredStations().length);
+  assert.equal(new Set(next.queue.map((s) => s.src)).size, next.queue.length);
+});
+
+test("radio navigation skips songs in a mixed queue and leaves them in place", () => {
+  const [first, second] = featuredStations();
+  const song = { id: "song", src: "blob:audio", source: "local" };
+  const queue = [first, song, second];
+  assert.equal(stepRadioStation(queue, 0, 1).currentIndex, 2);
+  assert.equal(stepRadioStation(queue, 2, 1).currentIndex, 0);
+  assert.equal(stepRadioStation(queue, 0, 1).queue, queue);
+  assert.equal(stepRadioStation(queue, 1, 1), null);
+});
+
+test("directory excludes insecure, broken, duplicate and unsupported HLS streams", () => {
+  const rows = [row(), row({ stationuuid: "duplicate" }), row({ stationuuid: "http", url: "http://example.org" }),
+    row({ stationuuid: "broken", url: "https://example.org/broken", lastcheckok: 0 }),
+    row({ stationuuid: "hls", url: "https://example.org/live.m3u8", hls: 1 }),
+    row({ stationuuid: "bad", url: "invalid" })];
+  assert.deepEqual(directoryStations(rows).map((s) => s.id), ["radio:test"]);
+  assert.equal(directoryStations(rows, { supportsHls: true }).length, 2);
+});
+
+test("public stream URL is retained instead of caching an expiring redirect", () => {
+  assert.equal(directoryStations([row({ url_resolved: "https://cdn.example/audio?token=expires" })])[0].src,
+    "https://radio.example/live");
+  assert.equal(directoryStations([row({ url: "http://example.org", url_resolved: "https://example.org/live" })])[0].src,
+    "https://example.org/live");
+  assert.equal(directoryStations([row({ url: "https://example.org/listen.pls", url_resolved: "https://example.org/live" })])[0].src,
+    "https://example.org/live");
+});
+
+test("directory mirror recovers from failure and searches stay scoped to Tamil", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    requests.push(new URL(url));
+    if (requests.length === 1) throw new Error("Server offline");
+    return { ok: true, json: async () => [row({ name: "Another Ilayaraja FM" }),
+      row({ stationuuid: "duplicate-featured", url: featuredStations()[1].src })] };
+  });
+  const results = await searchStations({ query: "Ilaiyaraaja" });
+  assert.equal(requests.length, 2);
+  assert.notEqual(requests[0].hostname, requests[1].hostname);
+  assert.ok(requests.every((url) => url.searchParams.get("language") === "tamil"));
+  assert.deepEqual(results.map((s) => s.name), ["Ilayaraja Radio", "Raja FM", "Another Ilayaraja FM"]);
+});
+
+test("directory failures are surfaced; cancellation never starts another mirror", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => ({ ok: false, status: 503 }));
+  await assert.rejects(searchStations(), /directory unavailable/i);
+  const controller = new AbortController();
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    controller.abort();
+    throw new DOMException("Cancelled", "AbortError");
+  });
+  await assert.rejects(searchStations({ signal: controller.signal }), { name: "AbortError" });
+  assert.equal(calls, 1);
+});

@@ -1,50 +1,165 @@
-// Live radio — the legal route to current Tamil film music.
-//
-// Stations hold their own broadcast licences, so listening to a public stream is
-// lawful. This is why radio carries the commercial music (Silambarasan, Anirudh,
-// current releases) that no free download source legitimately can.
-//
-// Radio Browser is a community API: no key, CORS open, ~200 Tamil stations.
+// Bitrates describe the broadcast, not an audio enhancement.
+const APIS = ["https://de1.api.radio-browser.info/json", "https://de2.api.radio-browser.info/json"];
 
-const API = "https://de1.api.radio-browser.info/json";
+// Stable mount URLs, never temporary signed redirect URLs.
+// Audio responses and ICY bitrates checked 2026-10-21; broadcasters can change them.
+const FEATURED = [
+  { key: "90s", name: "90s Tamil Melodies", src: "https://stream.zeno.fm/tqnws2eafwzuv.aac", bitrate: 128, codec: "MP3",
+    description: "Tamil favourites from the 90s", tags: "90s melodies", homepage: "https://zeno.fm/" },
+  { key: "ilayaraja", name: "Ilayaraja Radio", src: "https://stream.zeno.fm/pwm9y3eud5zuv", bitrate: 128, codec: "MP3",
+    description: "Ilaiyaraaja film songs", tags: "ilayaraja 80s 90s melodies", homepage: "https://tamilradios.org/80s-hits/ilayaraja-radio" },
+  { key: "raja-fm", name: "Raja FM", src: "https://stream.zeno.fm/476bw00re5zuv", bitrate: 128, codec: "MP3",
+    description: "Ilaiyaraaja · 80s & 90s classics", tags: "ilayaraja 80s 90s melodies", homepage: "https://zeno.fm/radio/raja-fm/" },
+  { key: "rahmania", name: "Rahmania", src: "https://stream.zeno.fm/s2g0qru80rhvv", bitrate: 128, codec: "MP3",
+    description: "A. R. Rahman classics", tags: "rahman 90s melodies", homepage: "https://zeno.fm/radio/rahmania/" },
+  { key: "mellisai", name: "Mellisai FM", src: "https://stream.zeno.fm/e9hsbbbey4zuv", bitrate: 320, codec: "AAC",
+    description: "Gentle Tamil melodies", tags: "melodies mellisai", homepage: "https://zeno.fm/" },
+  { key: "ajith", name: "Ajith Radio", src: "https://psrlive3.listenon.in/ajith?station=ajithradio", bitrate: 48, codec: "AAC+",
+    description: "Ajith Kumar film songs · SouthRadios", tags: "ajith kumar thala அஜித் film movie", homepage: "https://www.southradios.com/ajith-radio" },
+  // Checked 2026-12-15: the webpermission router redirects to HTTP, and
+  // psrlive2 times out over TLS. Use the broadcaster's working HTTPS mount.
+  { key: "yuvan", name: "Yuvan Shankar Raja Radio", src: "https://psrlive3.listenon.in/ysr?station=ysrradio", bitrate: 48, codec: "AAC+",
+    backupSources: ["https://psrlive1.listenon.in/ysr?station=ysrradio", "https://psrlive4.listenon.in/ysr?station=ysrradio"],
+    description: "Yuvan favourites · YSR Radio by SouthRadios", tags: "yuvan shankar raja ysr u1 யுவன் film movie", homepage: "https://www.southradios.com/ysr-radio" },
+];
 
-export async function searchStations({ query = "", limit = 80 } = {}) {
-  const params = new URLSearchParams({
-    limit: String(limit),
-    hidebroken: "true",
-    order: "clickcount",
-    reverse: "true",
+// Listed publicly, but the advertised audio mount returned HTTP 401 when checked.
+// Offer the station website rather than queueing an unavailable stream.
+export const SIMBU_STATION_PAGE = "https://www.tamilradios.com/simbu-hits";
+export const isSimbuQuery = value => /\b(simbu|silambarasan(?:\s*tr)?|str)\b|சிம்பு|சிலம்பரசன்/i.test(value);
+
+export function radioQuality(station) {
+  return [station.bitrate > 0 ? `${station.bitrate} kbps` : "Bitrate unknown", station.codec || ""].filter(Boolean).join(" · ");
+}
+
+export function radioStreamSources(station) {
+  return [...new Set([station.src, ...(station.backupSources || [])])].filter((src) => /^https:\/\//i.test(src));
+}
+
+function track(station) {
+  return {
+    ...station, title: station.name, artist: station.description || "Tamil radio", album: "Radio",
+    director: "Unknown", actor: "Unknown", genre: "Radio", duration: 0, live: true,
+    cover: station.cover || null, source: "radio", subtitle: radioQuality(station),
+  };
+}
+
+const normalize = (value) => String(value || "").toLowerCase()
+  .replace(/ilaiyaraaja|ilaiyaraja|illaiyaraja|illayaraja|ilayaraaja|இளையராஜா/g, "ilayaraja")
+  .replace(/\bajith\s*kumar\b|\bthala\b|அஜித்(?:குமார்)?/g, "ajith")
+  .replace(/\byuvan\s*shank[ae]r\s*raja\b/g, "yuvan shankar raja")
+  .replace(/\bysr\b|\bu1\b|யுவன்(?:\s*சங்கர்\s*ராஜா)?/g, "yuvan")
+  .replace(/[’'.]/g, "").replace(/[-_]/g, " ");
+
+export function filterStations(stations, { query = "", category = "all", sort = "featured" } = {}) {
+  const words = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const matches = stations.filter((station) => {
+    const text = normalize(`${station.name} ${station.tags || ""} ${station.description || ""}`);
+    const categoryMatches = category === "all" || (category === "melodies"
+      ? /melod|mellisai|மெல்லிசை/.test(text) : text.includes(category));
+    return words.every((word) => text.includes(word)) && categoryMatches;
   });
-  if (query.trim()) params.set("name", query.trim());
-  else params.set("language", "tamil");
+  return sort === "bitrate" ? matches.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0)) : matches;
+}
 
-  const res = await fetch(`${API}/stations/search?${params}`);
-  if (!res.ok) throw new Error(`Radio search failed (${res.status})`);
+export function featuredStations(query = "") {
+  return filterStations(FEATURED.map((s) => track({ ...s, id: `radio:featured:${s.key}`, featured: true })), { query });
+}
 
-  const seen = new Set();
-  return (await res.json())
-    .filter((s) => {
-      const url = s.url_resolved || s.url;
-      // http:// streams are blocked as mixed content once the app is served over
-      // https, so only keep secure ones.
-      if (!url || !url.startsWith("https://") || seen.has(url)) return false;
-      seen.add(url);
+// Saved queues, favourites and history retain old stream URLs. Refresh known
+// stations before playback, even when the library contains the same stale entry.
+export function refreshRadioStation(station) {
+  if (station?.source !== "radio") return station;
+  const featured = FEATURED.find((s) => station.id === `radio:featured:${s.key}` ||
+    (s.key === "yuvan" && isYuvanStream(station.src)));
+  return featured ? { ...station, ...track(featured), id: station.id } : station;
+}
+
+function isYuvanStream(src) {
+  try {
+    const url = new URL(src);
+    return (["webpermission.southradios.net", "sentry.southradios.com"].includes(url.hostname) && url.pathname === "/play/ysrradio") ||
+      (/^psrlive[1-4]\.listenon\.in$/.test(url.hostname) && url.pathname === "/ysr");
+  } catch { return false; }
+}
+
+// Station controls cycle through the radio queue, independently of song repeat
+// and shuffle. A station opened alone gets alternatives from the catalogue.
+export function stepRadioStation(queue, currentIndex, delta, available = []) {
+  const isRadio = (station) => station?.source === "radio" && station.live && station.src;
+  if (!isRadio(queue[currentIndex])) return null;
+  let nextQueue = queue;
+  if (queue.filter(isRadio).length < 2) {
+    const ids = new Set(queue.map((s) => s.id));
+    const urls = new Set(queue.map((s) => s.src));
+    const extra = [...available, ...featuredStations()].filter((station) => {
+      if (!isRadio(station) || ids.has(station.id) || urls.has(station.src)) return false;
+      ids.add(station.id);
+      urls.add(station.src);
       return true;
-    })
-    .map((s) => ({
-      id: `radio:${s.stationuuid}`,
-      title: s.name.trim(),
-      name: s.name.trim(),
-      artist: [s.state, s.country].filter(Boolean).join(", ") || "Live radio",
-      album: "Radio",
-      director: "Unknown",
-      actor: "Unknown",
-      genre: "Radio",
-      subtitle: `${s.countrycode || ""} ${s.bitrate ? `· ${s.bitrate}kbps` : ""}`.trim() || "Live",
-      duration: 0,
-      live: true,
-      src: s.url_resolved || s.url,
-      cover: s.favicon || null,
-      source: "radio",
-    }));
+    });
+    if (extra.length) nextQueue = [...queue, ...extra];
+  }
+  const indices = nextQueue.flatMap((station, index) => isRadio(station) ? [index] : []);
+  const position = indices.indexOf(currentIndex);
+  const destination = (position + delta % indices.length + indices.length) % indices.length;
+  return { queue: nextQueue, currentIndex: indices[destination] };
+}
+
+function streamKey(src) {
+  const url = new URL(src);
+  return `${url.origin}${url.pathname.replace(/\/$/, "")}${url.search}`;
+}
+
+export function directoryStations(rows, { supportsHls = false } = {}) {
+  const seen = new Set();
+  return rows.flatMap((s) => {
+    // Keep public entry URLs so signed redirects are renewed on every play.
+    const original = String(s.url || "");
+    const src = !/^https:\/\//i.test(original) || /\.(m3u|pls|asx)(\?|$)/i.test(original)
+      ? s.url_resolved || original : original;
+    let url;
+    try { url = new URL(src); } catch { return []; }
+    if (url.protocol !== "https:" || !s.stationuuid || !s.name?.trim() || Number(s.lastcheckok) === 0) return [];
+    if (!supportsHls && (Number(s.hls) === 1 || /\.m3u8(\?|$)/i.test(src))) return [];
+    const key = streamKey(src);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const codec = String(s.codec || "").toUpperCase();
+    return [refreshRadioStation(track({ id: `radio:${s.stationuuid}`, name: s.name.trim(), src,
+      description: [s.state, s.country].filter(Boolean).join(", "),
+      bitrate: Math.max(0, Number(s.bitrate) || 0), codec: codec === "UNKNOWN" ? "" : codec,
+      tags: s.tags || "", homepage: s.homepage || "", cover: /^https:\/\//i.test(s.favicon || "") ? s.favicon : null }))];
+  });
+}
+
+export async function searchStations({ query = "", limit = 80, signal, supportsHls = false } = {}) {
+  const params = new URLSearchParams({ language: "tamil", limit: "500", hidebroken: "true", order: "clickcount", reverse: "true" });
+  for (const api of APIS) {
+    if (signal?.aborted) throw new DOMException("Search cancelled", "AbortError");
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    const timeout = setTimeout(abort, 6000);
+    try {
+      const res = await fetch(`${api}/stations/search?${params}`, { signal: controller.signal });
+      if (!res.ok) throw new Error(`Radio search failed (${res.status})`);
+      const rows = await res.json();
+      if (!Array.isArray(rows)) throw new Error("Invalid radio directory response");
+      const stations = [...featuredStations(), ...directoryStations(rows, { supportsHls })];
+      const seen = new Set();
+      return filterStations(stations.filter((s) => {
+        const key = streamKey(s.src);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }), { query }).slice(0, limit);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", abort);
+    }
+  }
+  throw new Error("Radio directory unavailable. Try again shortly.");
 }

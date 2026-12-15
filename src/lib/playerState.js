@@ -1,3 +1,5 @@
+import { refreshRadioStation } from "./radio.js";
+
 // Persist metadata, never session-only blob URLs. Reconnect files after import.
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -22,8 +24,8 @@ export function resolveTrack(entry, library) {
     (entry.source === "local" && track.source === "local" &&
       (entry.fileKey ? track.fileKey === entry.fileKey :
         track.filePath === entry.id?.replace(/^local:/, "").replace(/:\d+$/, ""))));
-  if (found) return found;
-  return entry.source !== "local" && entry.src && !entry.src.startsWith("blob:") ? entry : null;
+  if (found) return refreshRadioStation(found);
+  return entry.source !== "local" && entry.src && !entry.src.startsWith("blob:") ? refreshRadioStation(entry) : null;
 }
 
 export function loadQueue() {

@@ -81,7 +81,7 @@ export async function countArchive(options = {}) {
   return (await res.json()).response?.numFound || 0;
 }
 
-export async function searchArchive({ query = "", category = "all", freeOnly = false, rows = 48, page = 1 } = {}) {
+export async function searchArchive({ query = "", category = "all", freeOnly = false, rows = 48, page = 1, signal } = {}) {
   const params = new URLSearchParams({
     q: buildQuery({ query, category, freeOnly }),
     rows: String(rows), page: String(page), output: "json",
@@ -91,7 +91,7 @@ export async function searchArchive({ query = "", category = "all", freeOnly = f
   }
   params.append("sort[]", "downloads desc");
 
-  const res = await fetch(`${SEARCH}?${params}`);
+  const res = await fetch(`${SEARCH}?${params}`, { signal });
   if (!res.ok) throw new Error(`Archive search failed (${res.status})`);
   const body = await res.json();
 
@@ -106,13 +106,17 @@ export async function searchArchive({ query = "", category = "all", freeOnly = f
     genre: normaliseGenre(doc.subject),
     year: doc.year || "",
     licence: licenceLabel(doc.licenseurl),
+    licenceUrl: (() => {
+      const url = Array.isArray(doc.licenseurl) ? doc.licenseurl[0] : doc.licenseurl;
+      return /^https?:\/\//i.test(url || "") ? url : null;
+    })(),
     cover: `${COVER}/${doc.identifier}`,
   }));
 }
 
 /** Expand one archive item into playable tracks. */
-export async function loadArchiveAlbum(item) {
-  const res = await fetch(`${META}/${item.id}`);
+export async function loadArchiveAlbum(item, { signal } = {}) {
+  const res = await fetch(`${META}/${item.id}`, { signal });
   if (!res.ok) throw new Error(`Could not load "${item.title}" (${res.status})`);
   const data = await res.json();
 

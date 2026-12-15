@@ -1,5 +1,5 @@
-// Generates the PWA icons with no image tooling installed: a hand-rolled PNG
-// encoder (raw deflate blocks + CRC), enough for flat-colour app icons.
+// Generates the shared SVG mark and antialiased PWA icons without dependencies.
+// Run again after changing the logo geometry or brand colours below.
 //   node scripts/make-icons.mjs
 import { writeFileSync, mkdirSync } from "node:fs";
 import { deflateSync } from "node:zlib";
@@ -30,42 +30,62 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
-/**
- * Draws the raagam mark: five equaliser bars on the app's dark background.
- * Bars stay legible at 48px where a vinyl disc turns to mush.
- */
+// One geometry definition for the sidebar, favicon and installed app icons.
+// The foreground fits within the central 80% maskable-icon safe circle.
+const SHAPES = [
+  { kind: "ring", cx: 40, cy: 59, r: 25, width: 7, colour: MARIGOLD },
+  { kind: "ring", cx: 40, cy: 59, r: 15.5, width: 1.5, colour: [103, 68, 53] },
+  { kind: "disc", cx: 40, cy: 59, r: 7.5, colour: ROSE },
+  { kind: "disc", cx: 40, cy: 59, r: 2.3, colour: BG },
+  { kind: "arc", cx: 40, cy: 59, r: 39, width: 5, start: -65, end: -15, colour: MARIGOLD },
+  { kind: "arc", cx: 40, cy: 59, r: 49, width: 5, start: -65, end: -15, colour: ROSE },
+].map(s => ({ ...s, cx: 50 + (s.cx - 50) * .95, cy: 50 + (s.cy - 50) * .95,
+  r: s.r * .95, ...(s.width ? { width: s.width * .95 } : {}) }));
+const radians = angle => angle * Math.PI / 180;
+const point = (s, angle) => [s.cx + s.r * Math.cos(radians(angle)), s.cy + s.r * Math.sin(radians(angle))];
+const hex = rgb => "#" + rgb.map(v => v.toString(16).padStart(2, "0")).join("");
+
+function contains(s, x, y) {
+  const d = Math.hypot(x - s.cx, y - s.cy);
+  if (s.kind === "disc") return d <= s.r;
+  if (s.kind === "ring") return Math.abs(d - s.r) <= s.width / 2;
+  const angle = Math.atan2(y - s.cy, x - s.cx) * 180 / Math.PI;
+  if (angle >= s.start && angle <= s.end) return Math.abs(d - s.r) <= s.width / 2;
+  return [s.start, s.end].some(a => {
+    const [px, py] = point(s, a);
+    return Math.hypot(x - px, y - py) <= s.width / 2;
+  });
+}
+
+function svg() {
+  const elements = SHAPES.map(s => {
+    const colour = hex(s.colour);
+    if (s.kind === "disc") return `<circle cx="${s.cx}" cy="${s.cy}" r="${s.r}" fill="${colour}"/>`;
+    const stroke = `fill="none" stroke="${colour}" stroke-width="${s.width}"`;
+    if (s.kind === "ring") return `<circle cx="${s.cx}" cy="${s.cy}" r="${s.r}" ${stroke}/>`;
+    const coordinates = a => point(s, a).map(v => v.toFixed(3)).join(" ");
+    return `<path d="M ${coordinates(s.start)} A ${s.r} ${s.r} 0 0 1 ${coordinates(s.end)}" ${stroke} stroke-linecap="round"/>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="${hex(BG)}"/>${elements.join("")}</svg>\n`;
+}
+
 function pixels(size) {
   const rows = [];
-  const bars = 5;
-  const gap = size * 0.045;
-  const barW = (size * 0.58 - gap * (bars - 1)) / bars;
-  const left = size * 0.21;
-  // Relative heights, tallest in the middle.
-  const heights = [0.30, 0.52, 0.72, 0.46, 0.34];
-  const radius = barW * 0.5;
-
+  const samples = 4;
   for (let y = 0; y < size; y++) {
-    const row = Buffer.alloc(size * 3);
+    const row = Buffer.alloc(1 + size * 3); // Leading PNG filter byte 0.
     for (let x = 0; x < size; x++) {
-      let colour = BG;
-      for (let b = 0; b < bars; b++) {
-        const x0 = left + b * (barW + gap);
-        const h = size * heights[b];
-        const y0 = (size - h) / 2;
-        const y1 = y0 + h;
-        if (x >= x0 && x < x0 + barW && y >= y0 && y < y1) {
-          // Round the bar ends.
-          const capY = y < y0 + radius ? y0 + radius - y : y > y1 - radius ? y - (y1 - radius) : 0;
-          if (capY > 0) {
-            const dx = Math.abs(x - (x0 + barW / 2));
-            if (Math.hypot(dx, capY) > radius) continue;
-          }
-          colour = b % 2 === 0 ? MARIGOLD : ROSE;
-        }
+      const rgb = [0, 0, 0];
+      for (let sy = 0; sy < samples; sy++) for (let sx = 0; sx < samples; sx++) {
+        const px = (x + (sx + .5) / samples) * 100 / size;
+        const py = (y + (sy + .5) / samples) * 100 / size;
+        let colour = BG;
+        for (const shape of SHAPES) if (contains(shape, px, py)) colour = shape.colour;
+        colour.forEach((v, i) => { rgb[i] += v; });
       }
-      row.set(colour, x * 3);
+      rgb.forEach((v, i) => { row[1 + x * 3 + i] = Math.round(v / (samples * samples)); });
     }
-    rows.push(Buffer.concat([Buffer.from([0]), row])); // filter byte 0
+    rows.push(row);
   }
   return Buffer.concat(rows);
 }
@@ -89,3 +109,6 @@ for (const size of [180, 192, 512]) {
   writeFileSync(file, png(size));
   console.log("wrote", file.pathname.split("/").pop(), `${size}x${size}`);
 }
+
+writeFileSync(new URL("../src/assets/raagam-mark.svg", import.meta.url), svg());
+console.log("wrote raagam-mark.svg");
