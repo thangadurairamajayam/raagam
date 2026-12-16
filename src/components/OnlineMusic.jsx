@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Search, Play, Pause, ArrowLeft, Loader2, Disc3, RadioTower } from "lucide-react";
 import { searchArchive, loadArchiveAlbum } from "../lib/archive.js";
-import { SIMBU_STATION_PAGE } from "../lib/radio.js";
 
 const duration = seconds => seconds > 0 ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}` : "";
 
@@ -62,8 +61,8 @@ export default function OnlineMusic({ current, isPlaying, onPlay, onPause, onRad
         <button className="sur-btn" onClick={() => onRadio("ajith")}>Ajith Kumar radio</button>
         <button className="sur-btn" onClick={() => onRadio("ilayaraja")}>Ilaiyaraaja radio</button>
         <button className="sur-btn" onClick={() => onRadio("90s")}>90s movie hits</button>
-        <a className="sur-btn" href={SIMBU_STATION_PAGE} target="_blank" rel="noreferrer">Simbu / STR website ↗</a>
-      </div><p className="sur-note">Simbu Hits is listed online, but its stream is currently unavailable in Raagam.</p>
+        <button className="sur-btn" onClick={() => onRadio("simbu")}>Simbu / STR radio</button>
+      </div>
     </section>}
     <form className="rg-online-search" onSubmit={e => { e.preventDefault(); search(); }}>
       <div className="rg-station-search"><Search size={18} /><input type="search" aria-label="Search online music"

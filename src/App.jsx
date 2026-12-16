@@ -7,7 +7,7 @@ import {
   ensureReadPermission, filesFromHandle,
 } from "./lib/fileStore.js";
 import { searchArchive, loadArchiveAlbum, countArchive, CATEGORIES } from "./lib/archive.js";
-import { searchStations, featuredStations, filterStations, radioQuality, radioStreamSources, stepRadioStation, isSimbuQuery } from "./lib/radio.js";
+import { searchStations, featuredStations, filterStations, radioQuality, radioStreamSources, stepRadioStation } from "./lib/radio.js";
 import { recoverRadio, radioPlaybackState, radioCodecError } from "./lib/radioPlayback.js";
 import {
   loadServer, saveServer, clearServer, pingServer, searchServer, loadServerAlbum,
@@ -36,7 +36,7 @@ import { buildLibrary, searchTracks, searchEverything } from "./lib/grouping.js"
 import { storedTrack, resolveTrack, loadQueue, saveQueue, loadFavorites, saveFavorites,
   removeQueueTrack, moveQueueTrack } from "./lib/playerState.js";
 
-import { RadioHome, StationGrid, StationList, StationArtwork, SleepTimer, SimbuStationLink, RadioStatus, PlaybackError } from "./components/RadioExperience.jsx";
+import { RadioHome, StationGrid, StationList, StationArtwork, SleepTimer, RadioStatus, PlaybackError } from "./components/RadioExperience.jsx";
 import OnlineMusic from "./components/OnlineMusic.jsx";
 import listeningScene from "./assets/ilayaraja-music-nature-v3-reference-bw.jpg";
 import brandMark from "./assets/raagam-mark.svg";
@@ -1766,8 +1766,7 @@ export default function SurMusicPlayer() {
             {searchedStations.length > 0 && <section className="rg-radio-section" aria-label="Station search results">
               <h2>Radio stations</h2><StationGrid stations={searchedStations} {...stationProps} />
             </section>}
-            {isSimbuQuery(query) && <SimbuStationLink />}
-            {query.trim() !== "" && searchResults.total === 0 && !searchedStations.length && !isSimbuQuery(query) && (
+            {query.trim() !== "" && searchResults.total === 0 && !searchedStations.length && (
               <p className="sur-empty">No results for “{query}”.</p>
             )}
 

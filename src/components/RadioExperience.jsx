@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Play, Pause, Heart, RadioTower, Search, X, Moon, ArrowRight, AudioLines, Loader2 } from "lucide-react";
-import { radioQuality, isSimbuQuery, SIMBU_STATION_PAGE } from "../lib/radio.js";
+import { radioQuality } from "../lib/radio.js";
 import brandMark from "../assets/raagam-mark.svg";
 import "./radio.css";
 
@@ -10,9 +10,9 @@ const CATEGORIES = [["all", "All stations"], ["simbu", "Simbu / STR"], ["90s", "
 export function StationArtwork({ station, large = false }) {
   const [failed, setFailed] = useState(false);
   const text = `${station.name || station.title} ${station.tags || ""}`.toLowerCase();
-  const mood = /yuvan|\bysr\b/.test(text) ? "yuvan" : /ajith/.test(text) ? "ajith" : /ilaya|ilaiya|raja fm/.test(text) ? "raaja" : /rahman/.test(text) ? "rahman"
+  const mood = /simbu|silambarasan|\bstr\b/.test(text) ? "simbu" : /yuvan|\bysr\b/.test(text) ? "yuvan" : /ajith/.test(text) ? "ajith" : /ilaya|ilaiya|raja fm/.test(text) ? "raaja" : /rahman/.test(text) ? "rahman"
     : /90/.test(text) ? "nineties" : /melod|mellisai/.test(text) ? "melody" : "tamil";
-  const label = { yuvan: "U1", ajith: "AJITH", raaja: "RAAJA", rahman: "ARR", nineties: "90s", melody: "MELODY", tamil: "TAMIL" }[mood];
+  const label = { simbu: "STR", yuvan: "U1", ajith: "AJITH", raaja: "RAAJA", rahman: "ARR", nineties: "90s", melody: "MELODY", tamil: "TAMIL" }[mood];
   return <div className={`rg-art rg-art-${mood} ${large ? "rg-art-large" : ""}`} aria-hidden="true">
     {station.cover && !failed ? <img src={station.cover} alt="" loading="lazy" onError={() => setFailed(true)} /> : <>
       <div className="rg-record"><div className="rg-record-label"><RadioTower size={large ? 36 : 24} /></div></div>
@@ -78,14 +78,6 @@ export function StationList({ stations, current, isPlaying, radioPlayback, liked
   </div>)}</div>;
 }
 
-export function SimbuStationLink() {
-  return <section className="rg-empty rg-station-website" aria-label="Simbu Hits station">
-    <RadioTower size={30} /><h2>Simbu Hits · Silambarasan / STR</h2>
-    <p>This station has a website, but its listed stream is currently unavailable in Raagam.</p>
-    <a className="sur-btn" href={SIMBU_STATION_PAGE} target="_blank" rel="noreferrer">Open Simbu Hits website ↗</a>
-  </section>;
-}
-
 export function SleepTimer({ minutes, left, onChange }) {
   return <div className="rg-sleep-timer">
     <label><Moon size={17} /><span>Sleep timer</span>
@@ -101,7 +93,6 @@ export function SleepTimer({ minutes, left, onChange }) {
 export function RadioHome({ stations, favorites, recent, hero, current, isPlaying, radioPlayback, liked, onPlay, onFavorite,
   query, onQuery, category, onCategory, sort, onSort, busy, message, onRefresh, onOnline }) {
   const personal = recent.length > 0 || current?.source === "radio";
-  const showSimbu = category === "simbu" || isSimbuQuery(query);
   return <div className="rg-radio-home">
     <div className="rg-mobile-brand sur-display" aria-label="Raagam — Tamil radio & music"><img src={brandMark} alt="" />
       <span>raagam<small>Tamil radio &amp; music</small></span></div>
@@ -148,8 +139,7 @@ export function RadioHome({ stations, favorites, recent, hero, current, isPlayin
         <button onClick={onRefresh} disabled={busy}>Try again</button></p>}
       {busy && <p className="rg-directory-status" role="status">Finding more stations… You can start listening now.</p>}
       <StationGrid stations={stations} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite }} />
-      {showSimbu && <SimbuStationLink />}
-      {!stations.length && !showSimbu && <div className="rg-empty"><RadioTower size={30} /><p>No stations match just yet.</p>
+      {!stations.length && <div className="rg-empty"><RadioTower size={30} /><p>No stations match just yet.</p>
         <button className="sur-btn" onClick={() => { onQuery(""); onCategory("all"); }}>Show all stations</button></div>}
       <p className="rg-quality-note">Original broadcast audio · Quality varies by station · Stations may include ads</p>
     </section>

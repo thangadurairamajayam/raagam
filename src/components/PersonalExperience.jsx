@@ -13,7 +13,7 @@ export function PersonalHome({ preferences, onPreferences, mix, favoriteCount, c
   const radioPlaying = current?.id === heroStation.id && isPlaying;
   const hasRadioHistory = recentStations.length > 0 || current?.source === "radio";
   const recentOtherStations = recentStations.filter(s => s.id !== heroStation.id && !favoriteStations.some(f => f.id === s.id));
-  const starters = featuredStations().filter(s => ["90s", "ilayaraja", "yuvan", "rahmania"].includes(s.key));
+  const starters = featuredStations().filter(s => ["90s", "ilayaraja", "yuvan", "rahmania", "simbu"].includes(s.key));
   return <div className="rg-personal-page">
     <header className="rg-personal-heading">
       <div className="rg-personal-brand"><img src={brandMark} alt="" /><div><strong className="sur-display">raagam</strong><small>Tamil radio &amp; music</small></div></div>

@@ -21,12 +21,12 @@ const FEATURED = [
   { key: "yuvan", name: "Yuvan Shankar Raja Radio", src: "https://psrlive3.listenon.in/ysr?station=ysrradio", bitrate: 48, codec: "AAC+",
     backupSources: ["https://psrlive1.listenon.in/ysr?station=ysrradio", "https://psrlive4.listenon.in/ysr?station=ysrradio"],
     description: "Yuvan favourites · YSR Radio by SouthRadios", tags: "yuvan shankar raja ysr u1 யுவன் film movie", homepage: "https://www.southradios.com/ysr-radio" },
+  // Verified 2026-12-16: the public entry URLs return MP3 audio at 128 kbps.
+  // Keep these entry URLs so Zeno renews its short-lived CDN redirects.
+  { key: "simbu", name: "Simbu Hits", src: "https://stream.zeno.fm/01p3nvuq538uv", bitrate: 128, codec: "MP3",
+    backupSources: ["https://stream.zenolive.com/01p3nvuq538uv"],
+    description: "Silambarasan (STR) film songs", tags: "simbu silambarasan str சிம்பு சிலம்பரசன் actor film movie", homepage: "https://www.tamilradios.com/simbu-hits" },
 ];
-
-// Listed publicly, but the advertised audio mount returned HTTP 401 when checked.
-// Offer the station website rather than queueing an unavailable stream.
-export const SIMBU_STATION_PAGE = "https://www.tamilradios.com/simbu-hits";
-export const isSimbuQuery = value => /\b(simbu|silambarasan(?:\s*tr)?|str)\b|சிம்பு|சிலம்பரசன்/i.test(value);
 
 export function radioQuality(station) {
   return [station.bitrate > 0 ? `${station.bitrate} kbps` : "Bitrate unknown", station.codec || ""].filter(Boolean).join(" · ");
@@ -49,6 +49,7 @@ const normalize = (value) => String(value || "").toLowerCase()
   .replace(/\bajith\s*kumar\b|\bthala\b|அஜித்(?:குமார்)?/g, "ajith")
   .replace(/\byuvan\s*shank[ae]r\s*raja\b/g, "yuvan shankar raja")
   .replace(/\bysr\b|\bu1\b|யுவன்(?:\s*சங்கர்\s*ராஜா)?/g, "yuvan")
+  .replace(/\b(?:silambarasan(?:\s*tr)?|s\.?t\.?r\.?)\b|சிம்பு|சிலம்பரசன்/g, "simbu")
   .replace(/[’'.]/g, "").replace(/[-_]/g, " ");
 
 export function filterStations(stations, { query = "", category = "all", sort = "featured" } = {}) {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { featuredStations, filterStations, directoryStations, searchStations, radioQuality, radioStreamSources, stepRadioStation, isSimbuQuery } from "./radio.js";
+import { featuredStations, filterStations, directoryStations, searchStations, radioQuality, radioStreamSources, stepRadioStation } from "./radio.js";
 
 const row = (overrides = {}) => ({ stationuuid: "test", name: "Tamil FM", language: "tamil", lastcheckok: 1,
   url: "https://radio.example/live", bitrate: 128, codec: "MP3", ...overrides });
@@ -23,14 +23,36 @@ test("bitrate sorting and category filtering preserve the original featured orde
   assert.equal(radioQuality({ bitrate: 0, codec: "" }), "Bitrate unknown");
 });
 
-test("Ajith actor aliases find the live station; Simbu searches offer the station website", () => {
+test("Ajith actor aliases find the live station", () => {
   for (const query of ["Ajith", "Ajithkumar", "Ajith Kumar", "Thala", "அஜித்", "அஜித்குமார்"]) {
     assert.deepEqual(featuredStations(query).map(s => s.name), ["Ajith Radio"]);
   }
   assert.deepEqual(filterStations(featuredStations(), { category: "ajith" }).map(s => s.name), ["Ajith Radio"]);
-  for (const query of ["Simbu", "Silambarasan", "Silambarasan TR", "STR", "சிம்பு", "சிலம்பரசன்"]) assert.ok(isSimbuQuery(query));
-  assert.equal(isSimbuQuery("stream radio"), false);
-  assert.equal(isSimbuQuery("orchestra"), false);
+});
+
+test("Simbu and Silambarasan aliases find the playable MP3 station, including the STR category", () => {
+  for (const query of ["Simbu", "Silambarasan", "Silambarasan TR", "SilambarasanTR", "STR", "S.T.R.", "சிம்பு", "சிலம்பரசன்"]) {
+    const stations = featuredStations(query);
+    assert.deepEqual(stations.map(s => s.name), ["Simbu Hits"]);
+    assert.equal(stations[0].src, "https://stream.zeno.fm/01p3nvuq538uv");
+    assert.equal(stations[0].codec, "MP3");
+    assert.equal(stations[0].bitrate, 128);
+  }
+  assert.deepEqual(filterStations(featuredStations(), { category: "simbu" }).map(s => s.name), ["Simbu Hits"]);
+  assert.deepEqual(radioStreamSources(featuredStations("STR")[0]), [
+    "https://stream.zeno.fm/01p3nvuq538uv", "https://stream.zenolive.com/01p3nvuq538uv",
+  ]);
+  assert.equal(featuredStations("orchestra").length, 0);
+  assert.equal(featuredStations("stream radio").length, 0);
+});
+
+test("Simbu remains featured without directory results and directory duplicates are removed", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => [] }));
+  assert.equal((await searchStations({ query: "Silambarasan" }))[0].id, "radio:featured:simbu");
+  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => [row({
+    stationuuid: "simbu", name: "Simbu Hits", url: featuredStations("STR")[0].src,
+  })] }));
+  assert.equal((await searchStations({ query: "STR" })).length, 1);
 });
 
 test("Yuvan, YSR, U1 and Tamil aliases resolve to the featured YSR stream", () => {

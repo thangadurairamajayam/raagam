@@ -67,22 +67,25 @@ commercial releases may be absent. No YouTube or commercial music subscription
 catalogue is integrated.
 Film songs has its own catalogue filter. Since freely shared film recordings are
 scarce, the page also offers shortcuts to Ajith, Ilaiyaraaja and 90s live radio.
-Simbu Hits has a public station-page link, but its listed Zeno audio URL returned
-HTTP 401 on 21 October 2026, so it is not added to the playable queue.
-Find it using the **Simbu / STR** shortcut in Radio or by searching Silambarasan,
-Simbu or STR in either the Radio search or the main Search tab.
+**Simbu Hits** is available directly in the player. Its public Zeno entry URL
+`https://stream.zeno.fm/01p3nvuq538uv` and alternate entry on `stream.zenolive.com`
+returned MP3 audio at 128 kbps on 16 December 2026, and browser playback was
+verified. Use **Simbu / STR** in Radio, the shortcut in Online songs, or search
+Silambarasan, Silambarasan TR, Simbu, STR, S.T.R. or Tamil spellings. The station
+supports favourites, recent listening and station navigation like other radio.
+Keep the public entry URLs rather than the short-lived signed CDN redirects.
 
 ## Other library options
 
 Tamil radio opens with featured 90s Tamil Melodies, Ilayaraja Radio, Raja FM,
-Rahmania, Mellisai FM, SouthRadios Ajith Radio and Yuvan Shankar Raja Radio streams,
+Rahmania, Mellisai FM, SouthRadios Ajith Radio, Yuvan Shankar Raja Radio and Simbu Hits streams,
 followed by Tamil stations from Radio Browser. YSR uses the broadcaster's direct
 HTTPS mount at `https://psrlive3.listenon.in/ysr?station=ysrradio`, verified to return
 AAC+ audio at 48 kbps on 15 December 2026. The station website's router redirects
 to HTTP, and its `psrlive2` server times out over HTTPS. Saved YSR favourites,
 queues, playlists and recent entries refresh to the working stream at playback.
 Search Yuvan, YSR, U1 or Tamil spellings to find it.
-Use the 90s, Ilaiyaraaja, Yuvan, Rahman, Melodies and Ajith Kumar filters, or search by name. Featured
+Use the Simbu / STR, 90s, Ilaiyaraaja, Yuvan, Rahman, Melodies and Ajith Kumar filters, or search by name. Featured
 stations remain available if the directory is down; directory requests also try
 a second server. Only HTTPS streams are listed, and HLS stations appear only on
 browsers with native HLS support.
