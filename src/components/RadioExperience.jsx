@@ -1,24 +1,30 @@
 import { useI18n } from "./I18n.jsx";
 import React, { useState } from "react";
-import { Play, Pause, Heart, RadioTower, Search, X, Moon, ArrowRight, AudioLines, Loader2, Pin, ArrowUp, ArrowDown } from "lucide-react";
+import { Play, Pause, Heart, RadioTower, Search, X, Moon, ArrowRight, AudioLines, Loader2, Pin, ArrowUp, ArrowDown, Share2 } from "lucide-react";
 import { radioQuality } from "../lib/radio.js";
+import { stationVisual } from "../lib/discovery.js";
 import brandMark from "../assets/raagam-mark.svg";
 import "./radio.css";
 
 const CATEGORIES = [["all", "All stations"], ["simbu", "Simbu / STR"], ["90s", "90s favourites"], ["ilayaraja", "Ilaiyaraaja"],
 ["yuvan", "Yuvan / YSR"], ["rahman", "A. R. Rahman"], ["melodies", "Melodies"], ["ajith", "Ajith Kumar"]];
 
-export function StationArtwork({ station, large = false }) {
+export function StationArtwork({ station, large = false, playing = false }) {
   const { t: tx } = useI18n();
   const [failed, setFailed] = useState(false);
-  const text = `${station.name || station.title} ${station.tags || ""}`.toLowerCase();
-  const mood = /simbu|silambarasan|\bstr\b/.test(text) ? "simbu" : /yuvan|\bysr\b/.test(text) ? "yuvan" : /ajith/.test(text) ? "ajith" : /ilaya|ilaiya|raja fm/.test(text) ? "raaja" : /rahman/.test(text) ? "rahman" :
-  /90/.test(text) ? "nineties" : /melod|mellisai/.test(text) ? "melody" : "tamil";
-  const label = { simbu: "STR", yuvan: "U1", ajith: "AJITH", raaja: "RAAJA", rahman: "ARR", nineties: "90s", melody: "MELODY", tamil: "TAMIL" }[mood];
-  return <div className={`rg-art rg-art-${mood} ${large ? "rg-art-large" : ""}`} aria-hidden="true">
+  const visual = stationVisual(station);
+  return <div className={`rg-art rg-art-${visual.key} ${large ? "rg-art-large" : ""} ${playing ? "rg-art-playing" : ""}`}
+    style={{ "--art-start": visual.colors[0], "--art-end": visual.colors[1] }} aria-hidden="true">
     {station.cover && !failed ? <img src={station.cover} alt="" loading="lazy" onError={() => setFailed(true)} /> : <>
-      <div className="rg-record"><div className="rg-record-label"><RadioTower size={large ? 36 : 24} /></div></div>
-      <span className="rg-art-label">{tx(label)}</span><span className="rg-art-caption">{tx("LIVE RADIO")}</span>
+      <span className="rg-art-brand">raagam<span>↗</span></span>
+      <svg className="rg-art-motif" viewBox="0 0 240 180" fill="none" stroke="currentColor" strokeWidth="1.5">
+        {visual.key === "nineties" ? <><rect x="35" y="38" width="180" height="108" rx="15" /><rect x="54" y="58" width="142" height="47" rx="23" /><circle cx="79" cy="81" r="13" /><circle cx="172" cy="81" r="13" /><path d="M70 146l14-25h81l14 25M95 81h60" /></> :
+          visual.key === "rahman" ? <>{[0,1,2,3,4,5,6].map(i => <rect key={i} x={30+i*27} y="35" width="24" height="105" rx="3" />)}{[0,1,3,4,5].map(i => <rect key={i} x={48+i*27} y="35" width="14" height="65" fill="currentColor" />)}</> :
+          visual.key === "raaja" ? <>{[0,1,2,3,4].map(i => <path key={i} d={`M20 ${48+i*17} Q130 ${18+i*17} 230 ${48+i*17}`} />)}<path d="M102 120V43l60-12v74M102 60l60-13" strokeWidth="4" /><ellipse cx="91" cy="122" rx="13" ry="9" fill="currentColor" /><ellipse cx="151" cy="107" rx="13" ry="9" fill="currentColor" /></> :
+          visual.key === "simbu" || visual.key === "ajith" ? <><path d="M120 15L30 155h180L120 15ZM120 48l-49 83h98L120 48Z" /><circle cx="120" cy="96" r="56" /><path d="M18 25l205 129M222 25L17 154" /></> :
+          <>{[0,1,2,3,4,5,6,7,8].map(i => <path key={i} d={`M${24+i*25} 90v-${[20,38,55,28,70,28,55,38,20][i]}m0 ${[20,38,55,28,70,28,55,38,20][i]}v${[20,38,55,28,70,28,55,38,20][i]}`} strokeWidth="9" strokeLinecap="round" />)}</>}
+      </svg>
+      <span className="rg-art-label">{tx(visual.label)}</span><span className="rg-art-caption">{tx(visual.caption)}</span>
     </>}
   </div>;
 }
@@ -73,7 +79,7 @@ export function FavoriteStations({ stations, title = "Your favourite stations", 
   </section>;
 }
 
-export function StationGrid({ stations, current, isPlaying, radioPlayback, liked, onPlay, onFavorite, pinnedStations = [], rail = false }) {
+export function StationGrid({ stations, current, isPlaying, radioPlayback, liked, onPlay, onFavorite, onShare, pinnedStations = [], rail = false }) {
   const { t: tx } = useI18n();
   return <div className={rail ? "rg-station-rail" : "rg-station-grid"}>
     {stations.map((station) => {
@@ -95,7 +101,8 @@ export function StationGrid({ stations, current, isPlaying, radioPlayback, liked
           </button>
         </div>
         <p className="rg-station-description">{tx(station.description || station.artist || "Tamil radio")}</p>
-        <p className="rg-station-quality">{active && radioPlayback ? <RadioStatus playback={radioPlayback} /> : radioQuality(station)}</p>
+        <div className="rg-station-footer"><p className="rg-station-quality">{active && radioPlayback ? <RadioStatus playback={radioPlayback} /> : radioQuality(station)}</p>
+          {onShare && <button className="rg-station-share" aria-label={tx("Share {station}", { station: station.title })} onClick={() => onShare(station)}><Share2 size={15} /></button>}</div>
       </article>;
     })}
   </div>;
@@ -130,7 +137,7 @@ export function SleepTimer({ minutes, left, onChange }) {
   </div>;
 }
 
-export function RadioHome({ stations, favorites, recent, hero, current, isPlaying, radioPlayback, radioSong, liked, onPlay, onFavorite, pinnedStations, onPinStation, onMoveStation,
+export function RadioHome({ stations, favorites, recent, hero, current, isPlaying, radioPlayback, radioSong, liked, onPlay, onFavorite, onShare, pinnedStations, onPinStation, onMoveStation,
   query, onQuery, category, onCategory, sort, onSort, busy, message, onRefresh, onOnline }) {
   const { t: tx } = useI18n();
   const personal = recent.length > 0 || current?.source === "radio";
@@ -153,13 +160,14 @@ export function RadioHome({ stations, favorites, recent, hero, current, isPlayin
           {tx(current?.id === hero.id && isPlaying ? "Pause radio" : personal ? "Continue listening" : "Start listening")}
         </button><button className={`rg-favorite ${liked.has(hero.id) ? "is-liked" : ""}`} aria-pressed={liked.has(hero.id)}
           aria-label={tx(liked.has(hero.id) ? "Remove {station} from favourites" : "Add {station} to favourites", { station: hero.title })}
-          onClick={() => onFavorite(hero)}><Heart size={21} fill={liked.has(hero.id) ? "currentColor" : "none"} /></button></div>
+          onClick={() => onFavorite(hero)}><Heart size={21} fill={liked.has(hero.id) ? "currentColor" : "none"} /></button>
+          <button className="sur-ctrlbtn" aria-label={tx("Share {station}", { station: hero.title })} onClick={() => onShare(hero)}><Share2 size={20} /></button></div>
       </div>
     </section>
-    {favorites.length > 0 && <FavoriteStations stations={favorites} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite, pinnedStations, onPinStation, onMoveStation }} rail />}
+    {favorites.length > 0 && <FavoriteStations stations={favorites} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite, onShare, pinnedStations, onPinStation, onMoveStation }} rail />}
     {recent.length > 0 && <section className="rg-radio-section" aria-label={tx("Recently played stations")}>
       <div className="rg-section-heading"><h2>{tx("Recently played")}</h2><span>{tx("Back to a familiar sound")}</span></div>
-      <StationGrid stations={recent.slice(0, 6)} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite }} rail />
+      <StationGrid stations={recent.slice(0, 6)} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite, onShare }} rail />
     </section>}
     <section id="radio-browse" className="rg-radio-section" aria-label={tx("Browse stations")}>
       <div className="rg-section-heading"><h2>{tx("Find your station")}</h2>
@@ -177,7 +185,7 @@ export function RadioHome({ stations, favorites, recent, hero, current, isPlayin
       {tx(message && <p className="rg-directory-status" role="status">Featured stations are available. The directory is taking a break.
         <button onClick={onRefresh} disabled={busy}>Try again</button></p>)}
       {busy && <p className="rg-directory-status" role="status">{tx("Finding more stations… You can start listening now.")}</p>}
-      <StationGrid stations={stations} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite }} />
+      <StationGrid stations={stations} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite, onShare }} />
       {!stations.length && <div className="rg-empty"><RadioTower size={30} /><p>{tx("No stations match just yet.")}</p>
         <button className="sur-btn" onClick={() => {onQuery("");onCategory("all");}}>{tx("Show all stations")}</button></div>}
       <p className="rg-quality-note">{tx("Original broadcast audio · Quality varies by station · Stations may include ads")}</p>

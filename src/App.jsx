@@ -45,6 +45,9 @@ import OnlineMusic from "./components/OnlineMusic.jsx";
 import listeningScene from "./assets/ilayaraja-music-nature-v3-reference-bw.jpg";
 import brandMark from "./assets/raagam-mark.svg";
 import { PersonalHome, ListeningPreferences } from "./components/PersonalExperience.jsx";
+import { ShareStationDialog, ListeningPulse } from "./components/DiscoveryExperience.jsx";
+import { stationsForSounds } from "./lib/discovery.js";
+import { stationIdFromUrl, resolveSharedStation } from "./lib/stationSharing.js";
 import { DEFAULT_PREFERENCES, loadPreferences, savePreferences, loadTaste, saveTaste,
 playableSongs, buildPersonalMix, personalCollections, isSong } from "./lib/personalization.js";
 
@@ -498,7 +501,11 @@ export default function SurMusicPlayer() {
     const entries = [...loadQueue().queue, ...loadFavorites()];
     return entries.filter((t, i) => t.source !== "local" && t.src && entries.findIndex((e) => e.id === t.id) === i);
   });
-  const [view, setView] = useState(preferences.start);
+  const [sharedId, setSharedId] = useState(() => stationIdFromUrl(window.location.href));
+  const [sharedStation, setSharedStation] = useState(null);
+  const [sharedAttempt, setSharedAttempt] = useState(0);
+  const [sharingStation, setSharingStation] = useState(null);
+  const [view, setView] = useState(() => sharedId !== null ? "radio" : preferences.start);
   const [selected, setSelected] = useState(null); // { kind, name }
   const [query, setQuery] = useState("");
   const [queue, setQueue] = useState(restored.queue);
@@ -987,6 +994,30 @@ export default function SurMusicPlayer() {
   }, [view, runRadio]);
   useEffect(() => () => radioSearch.current?.abort(), []);
 
+  useEffect(() => {
+    const onLocation = () => setSharedId(stationIdFromUrl(window.location.href));
+    window.addEventListener("popstate", onLocation);
+    return () => window.removeEventListener("popstate", onLocation);
+  }, []);
+  useEffect(() => {
+    if (sharedId === null) { setSharedStation(null); return; }
+    const controller = new AbortController();
+    setView("radio");
+    setSharedStation({ phase: "loading" });
+    resolveSharedStation(sharedId, { signal: controller.signal,
+      supportsHls: Boolean(audioRef.current?.canPlayType("application/vnd.apple.mpegurl")) })
+      .then(station => { if (!controller.signal.aborted) setSharedStation({ phase: "ready", station }); })
+      .catch(error => { if (!controller.signal.aborted) setSharedStation({ phase: "error", message: error.message }); });
+    return () => controller.abort();
+  }, [sharedId, sharedAttempt]);
+
+  function dismissSharedStation() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("station");
+    window.history.replaceState(null, "", url.href);
+    setSharedId(null);
+  }
+
   const runServer = useCallback(async (cfg, q) => {
     if (!cfg) return;
     setServerBusy(true);
@@ -1110,11 +1141,12 @@ export default function SurMusicPlayer() {
   );
 
   useEffect(() => {
-    if (!nowOpen || !nowDialog.current) return;
+    if (!nowOpen || sharingStation || !nowDialog.current) return;
     const previous = document.activeElement;
     const dialog = nowDialog.current;
     dialog.querySelector("button")?.focus();
     const onKey = (e) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") setNowOpen(false);
       if (e.key !== "Tab") return;
       const controls = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), select, a[href]')].
@@ -1125,7 +1157,7 @@ export default function SurMusicPlayer() {
     };
     window.addEventListener("keydown", onKey);
     return () => {window.removeEventListener("keydown", onKey);previous?.focus?.();};
-  }, [nowOpen]);
+  }, [nowOpen, sharingStation]);
 
   async function importPlaylist() {
     const input = document.createElement("input");
@@ -1418,11 +1450,13 @@ export default function SurMusicPlayer() {
   const tasteEntries = Object.entries(taste).map(([id, preference]) => ({ id, preference,
     title: [...tracks, ...favorites, ...recent].find((track) => track.id === id)?.title || "Saved song" }));
   const recentStations = recent.filter((t) => t.source === "radio" && t.src);
-  const heroStation = current?.source === "radio" ? current : recentStations[0] || featuredStations()[0];
+  const heroStation = current?.source === "radio" ? current : recentStations[0] || stationsForSounds(preferences.sounds)[0];
   const radioChoices = current?.source === "radio" ?
   (stepRadioStation(displayQueue, currentIndex, 0, radioStations)?.queue || radioStations).filter((t) => t.source === "radio") : [];
   const searchedStations = query.trim() ? filterStations(radioStations, { query }).slice(0, 12) : [];
   const stationProps = { current, isPlaying, radioPlayback, radioSong, liked, onPlay: playRadio, onFavorite: (station) => toggleLike(station.id, station),
+    onShare: setSharingStation,
+    onPlayCollection: (stations) => playFrom(stations, 0),
     pinnedStations: stationLayout.pinned,
     onPinStation: (id) => setStationLayout((old) => toggleStationPin(old, id)),
     onMoveStation: (id, delta) => setStationLayout((old) => moveStation(favoriteStations, old, id, delta)) };
@@ -1502,6 +1536,17 @@ export default function SurMusicPlayer() {
             live={current?.live && playbackErrorId === current.id} onRetry={current?.src ? retryPlayback : null} onChooseStation={chooseAnotherStation} />)}
         {tx(notice && <p className="sur-notice" role="status">{notice}</p>)}
         {buffering && <p className="sur-progress" role="status"><Loader2 size={14} className="sur-spin-icon" /> {tx(radioStatus || "Buffering…")}</p>}
+
+        {sharedId !== null && <section className="rg-shared-station" aria-label={tx("Shared station")}>
+          <div><p className="rg-eyebrow">{tx("SOMEONE SENT YOU A LITTLE MUSIC")}</p>
+            <strong>{sharedStation?.station?.title || tx(sharedStation?.phase === "error" ? "Station unavailable" : "Finding your station…")}</strong>
+            <p role="status">{tx(sharedStation?.phase === "error" ? sharedStation.message : "Ready when you are. Tap Play to start listening.")}</p></div>
+          {sharedStation?.phase === "ready" && <button className="sur-btn primary" onClick={() => playRadio(sharedStation.station, [sharedStation.station])}>
+            {current?.id === sharedStation.station.id && isPlaying ? <Pause size={18} /> : <Play size={18} />}
+            {tx(current?.id === sharedStation.station.id && isPlaying ? "Pause" : "Play station")}</button>}
+          {sharedStation?.phase === "error" && <button className="sur-btn" onClick={() => setSharedAttempt(value => value + 1)}>{tx("Retry")}</button>}
+          <button className="sur-ctrlbtn" aria-label={tx("Dismiss shared station")} onClick={dismissSharedStation}><ChevronDown size={20} /></button>
+        </section>}
 
         {view === "for-you" && <PersonalHome preferences={preferences} onPreferences={updatePreferences}
             mix={personalMix} favoriteCount={favoriteSongs.filter(isSong).length}
@@ -2269,7 +2314,7 @@ export default function SurMusicPlayer() {
 
           <div className="sur-now-body">
             <div className="sur-now-art">
-              {current.live ? <StationArtwork key={current.id} station={current} large /> : <Cover
+              {current.live ? <StationArtwork key={current.id} station={current} large playing={radioPlayback.phase === "live"} /> : <Cover
                   src={current.cover}
                   seed={current.album || current.title}
                   size={64}
@@ -2278,9 +2323,14 @@ export default function SurMusicPlayer() {
             </div>
 
             <div className="sur-now-side">
-              <h2 className="sur-now-title sur-display">{current.title}</h2>
-              <p className="sur-now-artist">{current.artist}</p>
-              {current.live && <RadioSongInfo song={radioSong} active={radioPlayback.phase === "live"} />}
+              <div className="rg-immersive-heading"><ListeningPulse active={current.live ? radioPlayback.phase === "live" : isPlaying && audioPlaying && !buffering} />
+                <span className="rg-eyebrow">{tx(current.live ? "YOUR RADIO MOMENT" : "YOUR MUSIC MOMENT")}</span></div>
+              <h2 className="sur-now-title sur-display">{current.live && radioSong ? radioSong.title : current.title}</h2>
+              <p className="sur-now-artist">{current.live && radioSong ? current.title : current.artist}</p>
+              {current.live && radioSong?.artist && <p className="sur-now-artist">{radioSong.artist}</p>}
+              {current.live && radioSong?.film && <p className="sur-now-artist">{tx("Film:")} {radioSong.film}</p>}
+              {current.live && !radioSong && radioPlayback.phase === "live" && <p className="rg-song-unavailable">{tx("Song details aren’t shared by this station right now.")}</p>}
+              {current.live && <button className="rg-now-share" onClick={() => setSharingStation(current)}><Share2 size={16} />{tx("Share station")}</button>}
               {current.album && current.album !== current.title &&
                 <p className="sur-now-album">
                   {tx(current.live ? `Live radio · ${radioQuality(current)}` : current.album)}
@@ -2391,6 +2441,8 @@ export default function SurMusicPlayer() {
           </div>
         </div>
           }
+
+      {sharingStation && <ShareStationDialog key={sharingStation.id} station={sharingStation} onClose={() => setSharingStation(null)} />}
 
       {current && <div className={`sur-player ${current.live ? "sur-player-radio" : ""}`} inert={nowOpen ? "" : undefined}>        <div className="sur-np">
           {current ?

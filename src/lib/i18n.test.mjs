@@ -16,4 +16,7 @@ test("Tamil translations support dynamic messages while song and station names r
   assert.equal(tx("Artist - Original song title"), "Artist - Original song title");
   assert.equal(tx("Yuvan Shankar Raja Radio"), "Yuvan Shankar Raja Radio");
   assert.equal(createTranslator("en")("Move {v0} up", { v0: "Simbu Hits" }), "Move Simbu Hits up");
+  assert.equal(tx("Share {station}", { station: "Simbu Hits" }), "Simbu Hits வானொலியைப் பகிர்");
+  assert.equal(tx("Your Tamil soundtrack."), "உங்கள் தமிழ் இசை.");
+  assert.notEqual(tx("This station link is invalid."), "This station link is invalid.");
 });

@@ -4,6 +4,42 @@ A personal music player with an on-device library and Tamil radio. No account,
 subscription, or app-inserted advertisements are required for local playback.
 Radio streams may contain the station's own advertisements.
 
+## Discovering and sharing stations
+
+The For You screen keeps the existing Ilaiyaraaja background photograph and adds
+a larger listening hero, original station artwork and artist/era shortcuts.
+Choose **Pick your sound** on the first visit to personalise the opening station
+and artist order. Changes apply immediately and stay on this device. Choose
+**Maybe later** to skip; use **Edit choices** or **Make it yours** to revisit them.
+Artist choices are separate from hearted favourites and do not alter station pins
+or the active playback queue.
+
+**Find your feeling** includes Late-night Melodies, 90s Memories, Travel Companion
+and Raaja Evenings. These are collections of live stations, not on-demand song
+playlists. Select a collection to preview its stations; **Play collection** starts
+its first station and gives the player that collection as its station queue.
+Broadcasters choose the songs. **Today’s station** is an editorial pick that stays
+stable for the listener's local calendar day, rotates daily, and uses selected
+artists when at least two are chosen. It does not claim to be a popularity chart.
+
+Open Now Playing for larger station art, available song/artist/film details and a
+small equalizer animation. Animation follows actual playback and respects the
+device's reduced-motion preference. Song details fall back to the station name
+when the broadcaster does not supply them.
+
+Use a station's **Share** button or **Share station** in Now Playing to preview a
+1080 × 1350 PNG card. **Share image** uses the device share sheet when file sharing
+is supported and downloads the card otherwise. **Save image**, **Copy station link**
+and a WhatsApp compose link are also available. Add the saved card and station
+link to an Instagram story manually; Raagam does not post to social accounts.
+The image is drawn locally without downloading third-party artwork.
+
+Station links use `?station=radio:featured:simbu` or a Radio Browser station UUID.
+Featured links work without the directory; other links resolve the exact station
+using the directory's UUID endpoint and the existing HTTPS, format and religious
+station filters. Opening a link shows a station card and waits for a Play tap.
+Invalid, unavailable or filtered stations show an error with retry/dismiss controls.
+
 ## Language, favourite order and current songs
 
 Use **Language / மொழி** above the page, or the language setting under

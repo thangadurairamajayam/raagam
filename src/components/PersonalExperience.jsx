@@ -1,10 +1,10 @@
 import { useI18n } from "./I18n.jsx";
 import React from "react";
-import { Heart, Play, Pause, Settings2, ArrowRight, Music2, RotateCcw, Sparkles } from "lucide-react";
-import { StationGrid, StationArtwork, RadioStatus, RadioSongInfo, FavoriteStations } from "./RadioExperience.jsx";
-import { featuredStations } from "../lib/radio.js";
+import { Heart, Play, Settings2, ArrowRight, Music2, RotateCcw, Sparkles } from "lucide-react";
+import { FavoriteStations, StationGrid } from "./RadioExperience.jsx";
 import brandMark from "../assets/raagam-mark.svg";
 import "./personal.css";
+import { DiscoveryHero, DiscoverySections, SoundPicker } from "./DiscoveryExperience.jsx";
 
 export function PersonalHome({ preferences, onPreferences, mix, favoriteCount, collections, hiddenOnly,
   recentSongs, renderSongs, current, isPlaying, heroStation, favoriteStations, recentStations,
@@ -12,37 +12,18 @@ export function PersonalHome({ preferences, onPreferences, mix, favoriteCount, c
   const { t: tx } = useI18n();
   const discovery = preferences.mixMode === "discovery";
   const mixTitle = discovery ? "Play my mix" : "Play my favourites";
-  const radioPlaying = current?.id === heroStation.id && isPlaying;
   const hasRadioHistory = recentStations.length > 0 || current?.source === "radio";
   const recentOtherStations = recentStations.filter((s) => s.id !== heroStation.id && !favoriteStations.some((f) => f.id === s.id));
-  const starters = featuredStations().filter((s) => ["90s", "ilayaraja", "yuvan", "rahmania", "simbu"].includes(s.key));
   return <div className="rg-personal-page">
     <header className="rg-personal-heading">
       <div className="rg-personal-brand"><img src={brandMark} alt="" /><div><strong className="sur-display">{tx("raagam")}</strong><small>{tx("Tamil radio & music")}</small></div></div>
       <button className="sur-btn" aria-label={tx("Listening preferences")} onClick={onSettings}><Settings2 size={18} /><span>{tx("Make it yours")}</span></button>
     </header>
-    <h1 className="sur-heading sur-display">{tx(preferences.name.trim() ? `Welcome back, ${preferences.name.trim()}.` : "Good to have you here.")}</h1>
+    <DiscoveryHero station={heroStation} stationProps={stationProps} name={preferences.name} hasHistory={hasRadioHistory} />
+    <SoundPicker preferences={preferences} onChange={onPreferences} />
 
-    <section className="rg-home-continue" aria-label={tx(hasRadioHistory ? "Continue listening" : "Start listening")}>
-      <div className="rg-section-heading"><h2>{tx(hasRadioHistory ? "Continue listening" : "Start listening")}</h2></div>
-      <div className="rg-home-station">
-        <div className="rg-home-art"><StationArtwork station={heroStation} /></div>
-        <div className="rg-home-station-copy"><span className="rg-eyebrow">{tx("RADIO")}</span><h3>{heroStation.title}</h3>
-          <p>{current?.id === heroStation.id && stationProps.radioPlayback ?
-            <RadioStatus playback={stationProps.radioPlayback} /> : heroStation.description || heroStation.artist}</p>
-          {current?.id === heroStation.id && <RadioSongInfo song={stationProps.radioSong} active={stationProps.radioPlayback?.phase === "live"} compact />}</div>
-        <button className="sur-btn primary" aria-label={tx(radioPlaying ? "Pause {station}" : "Play {station}", { station: heroStation.title })}
-        onClick={() => stationProps.onPlay(heroStation)}>
-          {radioPlaying ? <Pause size={20} /> : <Play size={20} fill="currentColor" />}<span>{tx(radioPlaying ? "Pause" : "Play")}</span></button>
-      </div>
-    </section>
-
-    {favoriteStations.length ? <FavoriteStations stations={favoriteStations} {...stationProps} onBrowse={() => onRadio("")} rail /> :
-    <section className="rg-radio-section" aria-label={tx("Popular stations")}>
-      <div className="rg-section-heading"><h2>{tx("Try a station")}</h2>
-        <button className="rg-text-link" onClick={() => onRadio("")}>{tx("Browse all")}{" "}<ArrowRight size={15} /></button></div>
-      <StationGrid stations={starters} {...stationProps} rail />
-    </section>}
+    {favoriteStations.length > 0 && <FavoriteStations stations={favoriteStations} {...stationProps} onBrowse={() => onRadio("")} rail />}
+    <DiscoverySections preferences={preferences} stationProps={stationProps} onRadio={onRadio} />
 
     {recentOtherStations.length > 0 && <section className="rg-radio-section" aria-label={tx("Recently played stations")}>
       <div className="rg-section-heading"><h2>{tx("Recently played")}</h2></div>
@@ -101,6 +82,7 @@ export function ListeningPreferences({ preferences, onChange, onBack, onReset, t
     <button className="rg-text-link" onClick={onBack}>{tx("← Back to For You")}</button>
     <p className="rg-eyebrow">{tx("A LITTLE MORE YOU")}</p><h1 className="sur-heading sur-display">{tx("Make Raagam yours")}</h1>
     <p className="sur-subtext">{tx("Settle into your favourite way to listen.")}</p>
+    <SoundPicker preferences={preferences} onChange={onChange} settings />
     <section className="rg-preference-card" aria-label={tx("Listening preferences")}>
       <label>{tx("Language")}<select aria-label={tx("Interface language")} value={preferences.language} onChange={(e) => onChange({ language: e.target.value })}>
         <option value="en" lang="en">{tx("English")}</option><option value="ta" lang="ta">தமிழ்</option>
