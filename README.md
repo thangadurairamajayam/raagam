@@ -115,6 +115,13 @@ stations remain available if the directory is down; directory requests also try
 a second server. Only HTTPS streams are listed, and HLS stations appear only on
 browsers with native HLS support.
 
+Religious and devotional radio stations are excluded using their station names,
+descriptions and category tags, including Tamil labels. This also applies to
+previously saved radio favourites, queues, recent listening and imported playlists.
+Music stations such as Rahmania and Deva remain available. Local songs and
+podcasts are unaffected. This classifies stations, not individual broadcasts;
+an unlabelled station or a music station's occasional devotional song may remain.
+
 Station cards and Now Playing show the broadcast bitrate and format. Choose
 **Highest bitrate first** to compare sources; bitrate alone does not guarantee
 clarity across different codecs or recordings. Audio plays directly without

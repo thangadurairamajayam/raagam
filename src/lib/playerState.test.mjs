@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { storedTrack, resolveTrack, loadQueue, saveQueue, loadFavorites, saveFavorites,
   removeQueueTrack, moveQueueTrack } from "./playerState.js";
-import { savePlaylists, loadPlaylists } from "./playlists.js";
+import { savePlaylists, loadPlaylists, importPlaylistFile } from "./playlists.js";
+import { loadRecent, pushRecent } from "./history.js";
 
 const data = new Map();
 globalThis.localStorage = {
@@ -12,6 +13,33 @@ globalThis.localStorage = {
 const local = { id: "local:Album/song.mp3:128:99", filePath: "Album/song.mp3", fileKey: "Album/song.mp3:128:99",
   source: "local", title: "Song", src: "blob:audio", cover: "blob:cover" };
 const remote = { id: "archive:1", source: "archive", title: "Stream", src: "https://example.org/song.mp3" };
+
+test("old religious stations disappear from saved lists without losing music or queue selection", async () => {
+  const religious = { id: "radio:old", source: "radio", title: "Tamil Catholic Radio", live: true, src: "https://radio.example/live" };
+  const music = { ...religious, id: "radio:music", title: "Deva Radio" };
+  const entries = [religious, local, music, remote];
+  data.set("sur.queue.v1", JSON.stringify({ queue: entries, currentIndex: 2 }));
+  data.set("sur.favorites.v1", JSON.stringify(entries));
+  data.set("sur.recent.v1", JSON.stringify(entries));
+  data.set("sur.playlists.v1", JSON.stringify([{ id: "old", tracks: entries }]));
+  assert.deepEqual(loadQueue(), { queue: [local, music, remote], currentIndex: 1 });
+  assert.deepEqual(loadFavorites(), [local, music, remote]);
+  assert.deepEqual(loadRecent(), [local, music, remote]);
+  assert.deepEqual(loadPlaylists()[0].tracks, [local, music, remote]);
+  assert.equal(resolveTrack(religious, []), null);
+  assert.equal(resolveTrack(religious, [religious]), null);
+  assert.equal(resolveTrack({ ...music, title: "Music" }, [{ ...music, tags: "gospel" }]), null);
+  assert.deepEqual(pushRecent(religious), [local, music, remote]);
+  const imported = await importPlaylistFile([], { text: async () => JSON.stringify({
+    format: "sur.playlist.v1", name: "Shared", tracks: entries,
+  }) });
+  assert.deepEqual(imported[0].tracks, [local, music, remote]);
+  assert.deepEqual(loadPlaylists()[0].tracks.map(t => t.id), [local.id, music.id, remote.id]);
+  data.set("sur.queue.v1", JSON.stringify({ queue: [religious, music], currentIndex: 0 }));
+  assert.deepEqual(loadQueue(), { queue: [music], currentIndex: 0 });
+  data.set("sur.queue.v1", JSON.stringify({ queue: [religious], currentIndex: 0 }));
+  assert.deepEqual(loadQueue(), { queue: [], currentIndex: null });
+});
 
 test("saved Yuvan stations refresh their stream even when the library has an old copy", () => {
   const src = "https://psrlive3.listenon.in/ysr?station=ysrradio";

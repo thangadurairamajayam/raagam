@@ -1,4 +1,4 @@
-import { refreshRadioStation } from "./radio.js";
+import { refreshRadioStation, isReligiousRadio } from "./radio.js";
 
 // Persist metadata, never session-only blob URLs. Reconnect files after import.
 const read = (key, fallback) => {
@@ -19,26 +19,28 @@ export function storedTrack(track) {
 }
 
 export function resolveTrack(entry, library) {
-  if (!entry) return null;
+  if (!entry || isReligiousRadio(entry)) return null;
   const found = library.find((track) => track.id === entry.id ||
     (entry.source === "local" && track.source === "local" &&
       (entry.fileKey ? track.fileKey === entry.fileKey :
         track.filePath === entry.id?.replace(/^local:/, "").replace(/:\d+$/, ""))));
-  if (found) return refreshRadioStation(found);
+  if (found) return isReligiousRadio(found) ? null : refreshRadioStation(found);
   return entry.source !== "local" && entry.src && !entry.src.startsWith("blob:") ? refreshRadioStation(entry) : null;
 }
 
 export function loadQueue() {
   const saved = read("sur.queue.v1", {});
-  const queue = Array.isArray(saved.queue) ? saved.queue.filter((t) => t && typeof t.id === "string") : [];
-  const currentIndex = Number.isInteger(saved.currentIndex) && saved.currentIndex >= 0 && saved.currentIndex < queue.length
-    ? saved.currentIndex : queue.length ? 0 : null;
+  const entries = Array.isArray(saved.queue) ? saved.queue.flatMap((track, index) =>
+    track && typeof track.id === "string" && !isReligiousRadio(track) ? [{ track, index }] : []) : [];
+  const queue = entries.map(({ track }) => track);
+  const selected = entries.findIndex(({ index }) => index === saved.currentIndex);
+  const currentIndex = selected >= 0 ? selected : queue.length ? 0 : null;
   return { queue, currentIndex };
 }
 export const saveQueue = (queue, currentIndex) => write("sur.queue.v1", { queue: queue.map(storedTrack), currentIndex });
 export function loadFavorites() {
   const entries = read("sur.favorites.v1", []);
-  return Array.isArray(entries) ? entries.filter((t) => t && typeof t.id === "string") : [];
+  return Array.isArray(entries) ? entries.filter((t) => t && typeof t.id === "string" && !isReligiousRadio(t)) : [];
 }
 export const saveFavorites = (entries) => write("sur.favorites.v1", entries.map(storedTrack));
 

@@ -1,6 +1,19 @@
 // Bitrates describe the broadcast, not an audio enhancement.
 const APIS = ["https://de1.api.radio-browser.info/json", "https://de2.api.radio-browser.info/json"];
 
+// Classify station metadata, never the title of a song playing on a music
+// station. Keep composer names such as Rahman and Deva out of this vocabulary.
+const RELIGIOUS_TERMS = /(?:^|[^\p{L}\p{N}])(?:religio(?:n|us)|devotion(?:al|als)?|bhakthi|bhakti|bakthi|bakti|gospel|worship|prayers?|spirituals?|hindu(?:ism)?|christian(?:ity)?|catholic|church|islam(?:ic)?|muslim|qur'?an|koran|jesus|shaivam|saivam|ayyappan?|murugan|suprabhatam|buddhis(?:m|t)|sikh(?:ism)?)(?=$|[^\p{L}\p{N}])/iu;
+const TAMIL_RELIGIOUS_TERMS = /பக்தி|ஆன்மீக|கிறிஸ்தவ|கிறித்தவ|கத்தோலிக்க|இஸ்லா|முஸ்லிம்|இந்து|இயேசு|குர்ஆன்|திருப்பலி|தேவாரம்|திருவாசகம்|சைவம்|ஜெபம்|வழிபாடு/u;
+
+export function isReligiousRadio(station) {
+  if (!station || (station.source ? station.source !== "radio" :
+    !station.stationuuid && !String(station.id || "").startsWith("radio:"))) return false;
+  const text = [station.name, station.title, station.description, station.artist, station.tags, station.genre]
+    .filter(Boolean).join(" ").normalize("NFKC").replace(/[_-]/g, " ");
+  return RELIGIOUS_TERMS.test(text) || TAMIL_RELIGIOUS_TERMS.test(text);
+}
+
 // Stable mount URLs, never temporary signed redirect URLs.
 // Audio responses and ICY bitrates checked 2026-10-21; broadcasters can change them.
 const FEATURED = [
@@ -33,6 +46,7 @@ export function radioQuality(station) {
 }
 
 export function radioStreamSources(station) {
+  if (isReligiousRadio(station)) return [];
   return [...new Set([station.src, ...(station.backupSources || [])])].filter((src) => /^https:\/\//i.test(src));
 }
 
@@ -55,6 +69,7 @@ const normalize = (value) => String(value || "").toLowerCase()
 export function filterStations(stations, { query = "", category = "all", sort = "featured" } = {}) {
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
   const matches = stations.filter((station) => {
+    if (isReligiousRadio(station)) return false;
     const text = normalize(`${station.name} ${station.tags || ""} ${station.description || ""}`);
     const categoryMatches = category === "all" || (category === "melodies"
       ? /melod|mellisai|மெல்லிசை/.test(text) : text.includes(category));
@@ -87,7 +102,7 @@ function isYuvanStream(src) {
 // Station controls cycle through the radio queue, independently of song repeat
 // and shuffle. A station opened alone gets alternatives from the catalogue.
 export function stepRadioStation(queue, currentIndex, delta, available = []) {
-  const isRadio = (station) => station?.source === "radio" && station.live && station.src;
+  const isRadio = (station) => station?.source === "radio" && station.live && station.src && !isReligiousRadio(station);
   if (!isRadio(queue[currentIndex])) return null;
   let nextQueue = queue;
   if (queue.filter(isRadio).length < 2) {
@@ -115,6 +130,7 @@ function streamKey(src) {
 export function directoryStations(rows, { supportsHls = false } = {}) {
   const seen = new Set();
   return rows.flatMap((s) => {
+    if (isReligiousRadio(s)) return [];
     // Keep public entry URLs so signed redirects are renewed on every play.
     const original = String(s.url || "");
     const src = !/^https:\/\//i.test(original) || /\.(m3u|pls|asx)(\?|$)/i.test(original)

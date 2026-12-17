@@ -1,9 +1,53 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { featuredStations, filterStations, directoryStations, searchStations, radioQuality, radioStreamSources, stepRadioStation } from "./radio.js";
+import { featuredStations, filterStations, directoryStations, searchStations, radioQuality, radioStreamSources, stepRadioStation, isReligiousRadio } from "./radio.js";
 
 const row = (overrides = {}) => ({ stationuuid: "test", name: "Tamil FM", language: "tamil", lastcheckok: 1,
   url: "https://radio.example/live", bitrate: 128, codec: "MP3", ...overrides });
+
+test("religious station names and categories are excluded before stream deduplication", () => {
+  for (const metadata of [
+    { name: "Tamil Catholic Radio தமிழ் கத்தோலிக்க வானொலி" },
+    { name: "tamil-amuthu-bakthi-radio" },
+    { name: "Theophony Tamil Christian Radio" },
+    { name: "Bisme Islamic Radio" },
+    { name: "Translation of the Quran in tamil" },
+    { tags: "devotional,hindu,religion" },
+    { tags: "christian praise&worship,tamil music" },
+    { tags: "spirituals" },
+    { name: "தமிழ் பக்தி வானொலி" },
+    { name: "இஸ்லாமிய வானொலி" },
+    { tags: "கிறிஸ்தவ பாடல்கள்" },
+    { description: "Prayer and worship" },
+  ]) {
+    const religious = row(metadata);
+    assert.equal(isReligiousRadio(religious), true, JSON.stringify(metadata));
+    assert.deepEqual(directoryStations([religious, row({ stationuuid: "music" })]).map(s => s.id), ["radio:music"]);
+    const saved = { ...religious, id: "radio:saved", source: "radio", live: true, src: religious.url };
+    assert.deepEqual(filterStations([saved]), []);
+    assert.deepEqual(radioStreamSources(saved), []);
+  }
+});
+
+test("music composer names, song titles and podcasts are preserved", () => {
+  const music = ["Rahmania", "A. R. Rahman Radio", "Deva Radio", "Ram FM", "Raja FM", "Shankar Hits", "தமிழ் இசை"];
+  assert.deepEqual(directoryStations(music.map((name, i) => row({ name, stationuuid: String(i), url: `https://radio.example/${i}` })))
+    .map(s => s.name), music);
+  assert.ok(featuredStations().every(station => !isReligiousRadio(station)));
+  assert.equal(isReligiousRadio({ source: "local", title: "Devotional song", tags: "religious" }), false);
+  assert.equal(isReligiousRadio({ source: "podcast", title: "Religion and music" }), false);
+});
+
+test("religious stations cannot enter search or be selected by station navigation", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => [row({ name: "Tamil Gospel Radio" })] }));
+  assert.deepEqual(await searchStations({ query: "gospel" }), []);
+  const [first, second] = featuredStations();
+  const religious = { ...first, id: "radio:religious", name: "Bhakti Radio" };
+  assert.equal(stepRadioStation([first, religious, second], 0, 1).currentIndex, 2);
+  assert.equal(stepRadioStation([religious], 0, 1), null);
+  const next = stepRadioStation([first], 0, 1, [religious, second]);
+  assert.equal(next.queue.some(station => station.id === religious.id), false);
+});
 
 test("90s and Ilaiyaraaja are available without the directory, including spelling aliases", () => {
   assert.equal(featuredStations()[0].name, "90s Tamil Melodies");

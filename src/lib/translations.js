@@ -267,6 +267,7 @@ export default {
   "Your next discovery mix will include more like this.": "அடுத்த தேடல் பட்டியலில் இது போன்ற பாடல்கள் அதிகமாக இருக்கும்.",
   "Add and heart some songs to start your personal mix.": "உங்கள் பாடல் பட்டியலைத் தொடங்க பாடல்களைச் சேர்த்து விருப்பமாகக் குறிக்கவும்.",
   "Add this song again to play it. It is not saved on this device.": "இந்தப் பாடல் இந்தச் சாதனத்தில் சேமிக்கப்படவில்லை. இயக்க மீண்டும் சேர்க்கவும்.",
+  "Religious radio stations are unavailable in Raagam.": "ராகத்தில் மத வானொலி நிலையங்கள் கிடைக்காது.",
   "Could not play this song. Check your connection or reopen your music folder, then retry.": "பாடலை இயக்க முடியவில்லை. இணைய இணைப்பைச் சரிபார்க்கவும் அல்லது இசைக் கோப்புறையை மீண்டும் திறந்து முயலவும்.",
   "Could not open saved music. You can still add songs for this session.": "சேமிக்கப்பட்ட இசையைத் திறக்க முடியவில்லை. இப்போது கேட்கப் பாடல்களை மீண்டும் சேர்க்கலாம்.",
   "Could not remove the saved song. Please try again.": "சேமிக்கப்பட்ட பாடலை நீக்க முடியவில்லை. மீண்டும் முயலவும்.",

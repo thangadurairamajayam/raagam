@@ -7,7 +7,7 @@ import {
   ensureReadPermission, filesFromHandle } from
 "./lib/fileStore.js";
 import { searchArchive, loadArchiveAlbum, countArchive, CATEGORIES } from "./lib/archive.js";
-import { searchStations, featuredStations, filterStations, radioQuality, radioStreamSources, stepRadioStation } from "./lib/radio.js";
+import { searchStations, featuredStations, filterStations, radioQuality, radioStreamSources, stepRadioStation, isReligiousRadio } from "./lib/radio.js";
 import { recoverRadio, radioPlaybackState, radioCodecError } from "./lib/radioPlayback.js";
 import {
   loadServer, saveServer, clearServer, pingServer, searchServer, loadServerAlbum } from
@@ -1178,13 +1178,17 @@ export default function SurMusicPlayer() {
   }
 
   function playFrom(list, index) {
+    if (isReligiousRadio(list[index])) {setError("Religious radio stations are unavailable in Raagam.");return;}
     const track = resolveTrack(list[index], tracks);
     if (!track) {setError("Add this song again to play it. It is not saved on this device.");return;}
     pendingSeek.current = null;
-    shufflePlayed.current = new Set([index]);
+    const choices = list.map((entry, originalIndex) => ({ track: resolveTrack(entry, tracks) || entry, originalIndex }))
+      .filter(({ track: entry }) => !isReligiousRadio(entry));
+    const selected = choices.findIndex(({ originalIndex }) => originalIndex === index);
+    shufflePlayed.current = new Set([selected]);
     shuffleHistory.current = [];
-    setQueue(list.map((t) => resolveTrack(t, tracks) || t));
-    setCurrentIndex(index);
+    setQueue(choices.map(({ track: entry }) => entry));
+    setCurrentIndex(selected);
     setError("");
     if (!track.live && current?.id === track.id && audioRef.current?.ended) audioRef.current.currentTime = 0;
     setIsPlaying(true);

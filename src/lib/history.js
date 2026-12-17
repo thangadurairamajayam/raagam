@@ -1,4 +1,5 @@
 import { storedTrack, resolveTrack } from "./playerState.js";
+import { isReligiousRadio } from "./radio.js";
 
 // Recently played, persisted between sessions.
 //
@@ -28,10 +29,13 @@ const write = (key, value) => {
 
 const slim = storedTrack;
 
-export const loadRecent = () => read(RECENT_KEY, []);
+export function loadRecent() {
+  const entries = read(RECENT_KEY, []);
+  return Array.isArray(entries) ? entries.filter((entry) => entry && !isReligiousRadio(entry)) : [];
+}
 
 export function pushRecent(track) {
-  if (!track) return loadRecent();
+  if (!track || isReligiousRadio(track)) return loadRecent();
   const entry = slim(track);
   const rest = loadRecent().filter((t) => t.id !== entry.id);
   const next = [entry, ...rest].slice(0, MAX_RECENT);
