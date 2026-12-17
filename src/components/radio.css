@@ -84,6 +84,34 @@
 .rg-playback-error > p { margin:0 0 10px; line-height:1.6; }
 .rg-playback-error > div { display:flex; flex-wrap:wrap; gap:8px; }
 .rg-playback-error .sur-btn { min-height:44px; }
+.rg-utility-bar { display:flex; justify-content:flex-end; margin:0 0 12px; }
+.rg-language-switch { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+.rg-language-switch select { font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:9px; min-height:44px; padding:8px; }
+.rg-favourite-actions { display:flex; gap:16px; align-items:center; }
+.rg-favourite-stations .rg-section-heading { flex-wrap:wrap; }
+.rg-arrange-row { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--border); min-height:62px; }
+.rg-arrange-row > strong { font-size:13px; overflow-wrap:anywhere; }
+.rg-arrange-row > div { display:flex; flex-shrink:0; }
+.rg-arrange-row button { min-width:44px; min-height:44px; }
+.rg-arrange-row button[aria-pressed=true] { color:var(--marigold); }
+.rg-arrange-row button:disabled { opacity:.3; cursor:default; }
+.rg-pin-badge { position:absolute; top:8px; left:8px; display:grid; place-items:center; width:28px; height:28px; background:var(--marigold); color:var(--bg); border-radius:50%; }
+.rg-visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.rg-song-info { margin:12px 0; padding:12px; border:1px solid var(--border); border-radius:10px; background:#0b111b55; }
+.rg-song-info small,.rg-song-info strong,.rg-song-info span { display:block; overflow-wrap:anywhere; }
+.rg-song-info small { color:var(--muted); font-size:9px; margin-bottom:6px; }
+.rg-song-info strong { font-size:17px; line-height:1.5; }
+.rg-song-info span { color:var(--muted); font-size:12px; margin-top:4px; line-height:1.6; }
+.rg-song-info.is-compact { border:0; padding:0; margin:8px 0 0; background:none; }
+.rg-song-info.is-compact strong { font-size:13px; }
+.rg-song-info.is-compact span { font-size:11px; }
+.rg-song-unavailable { font-size:12px; line-height:1.6; color:var(--muted); }
+html[lang=ta] .sur-root { font-family:'Noto Sans Tamil','Tamil Sangam MN',sans-serif; }
+html[lang=ta] .sur-display { font-family:inherit; line-height:1.6; }
+html[lang=ta] .sur-bottomnav span { font-size:10px; }
+html[lang=ta] .sur-bottomnav .sur-navbtn span { white-space:normal; overflow-wrap:anywhere; text-align:center; line-height:1.55; }
+html[lang=ta] .sur-bottomnav button { min-width:0; }
+html[lang=ta] .sur-btn { white-space:normal; line-height:1.6; }
 .rg-now-tabs { display:flex; gap:8px; margin:16px 0 10px; }
 .rg-now-tabs button { min-height:44px; }
 .rg-favorites-page,.rg-online-page { max-width:1180px; margin:0 auto; }

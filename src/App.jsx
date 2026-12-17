@@ -4,45 +4,49 @@ import { Play, Pause, SkipBack, SkipForward, Heart, Search, Home, Volume2, Volum
 import { pickLocalFiles, buildLocalTracks } from "./lib/localLibrary.js";
 import {
   supportsPersistentFolder, pickFolder, getFolderHandle, clearFolderHandle,
-  ensureReadPermission, filesFromHandle,
-} from "./lib/fileStore.js";
+  ensureReadPermission, filesFromHandle } from
+"./lib/fileStore.js";
 import { searchArchive, loadArchiveAlbum, countArchive, CATEGORIES } from "./lib/archive.js";
 import { searchStations, featuredStations, filterStations, radioQuality, radioStreamSources, stepRadioStation } from "./lib/radio.js";
 import { recoverRadio, radioPlaybackState, radioCodecError } from "./lib/radioPlayback.js";
 import {
-  loadServer, saveServer, clearServer, pingServer, searchServer, loadServerAlbum,
-} from "./lib/subsonic.js";
+  loadServer, saveServer, clearServer, pingServer, searchServer, loadServerAlbum } from
+"./lib/subsonic.js";
 import {
   CURATED as CURATED_PODCASTS, loadFeed, searchPodcasts, loadSubscriptions,
-  saveSubscriptions, isSubscribed, toggleSubscription,
-} from "./lib/podcasts.js";
+  saveSubscriptions, isSubscribed, toggleSubscription } from
+"./lib/podcasts.js";
 import {
   loadPlaylists, createPlaylist, addToPlaylist, removeFromPlaylist, deletePlaylist,
-  exportPlaylist, importPlaylistFile,
-} from "./lib/playlists.js";
+  exportPlaylist, importPlaylistFile } from
+"./lib/playlists.js";
 import { lookupCover } from "./lib/coverArt.js";
 import { fetchLyrics, activeLineAt } from "./lib/lyrics.js";
 import { dominantColour } from "./lib/colour.js";
 import { ACTOR_NAMES } from "./lib/metadata.js";
 import { saveDeviceTracks, loadDeviceTracks, removeDeviceTrack, releaseDeviceTracks } from "./lib/deviceLibrary.js";
 import {
-  loadRecent, pushRecent, clearRecent, saveResume, loadResume, clearResume,
-} from "./lib/history.js";
+  loadRecent, pushRecent, clearRecent, saveResume, loadResume, clearResume } from
+"./lib/history.js";
 import {
-  showNowPlaying, updatePlayState, clearNowPlaying, bindControls,
-} from "./lib/nativeAudio.js";
+  showNowPlaying, updatePlayState, clearNowPlaying, bindControls } from
+"./lib/nativeAudio.js";
 import { buildLibrary, searchTracks, searchEverything } from "./lib/grouping.js";
 
 import { storedTrack, resolveTrack, loadQueue, saveQueue, loadFavorites, saveFavorites,
-  removeQueueTrack, moveQueueTrack } from "./lib/playerState.js";
+removeQueueTrack, moveQueueTrack } from "./lib/playerState.js";
 
-import { RadioHome, StationGrid, StationList, StationArtwork, SleepTimer, RadioStatus, PlaybackError } from "./components/RadioExperience.jsx";
+import { RadioHome, StationGrid, StationList, StationArtwork, SleepTimer, RadioStatus, PlaybackError, RadioSongInfo, FavoriteStations } from "./components/RadioExperience.jsx";
+import { I18nProvider, LanguageSwitch, useI18n } from "./components/I18n.jsx";
+import { createTranslator } from "./lib/i18n.js";
+import { loadStationLayout, saveStationLayout, orderStations, toggleStationPin, moveStation, forgetStation } from "./lib/stationLayout.js";
+import { useRadioMetadata } from "./lib/useRadioMetadata.js";
 import OnlineMusic from "./components/OnlineMusic.jsx";
 import listeningScene from "./assets/ilayaraja-music-nature-v3-reference-bw.jpg";
 import brandMark from "./assets/raagam-mark.svg";
 import { PersonalHome, ListeningPreferences } from "./components/PersonalExperience.jsx";
 import { DEFAULT_PREFERENCES, loadPreferences, savePreferences, loadTaste, saveTaste,
-  playableSongs, buildPersonalMix, personalCollections, isSong } from "./lib/personalization.js";
+playableSongs, buildPersonalMix, personalCollections, isSong } from "./lib/personalization.js";
 
 const NAV_ITEMS = [["For You", "for-you", Home], ["Radio", "radio", RadioTower], ["Favourites", "liked", Heart], ["Search", "search", Search], ["Library", "library", ListMusic]];
 const TrackActions = createContext(null);
@@ -485,6 +489,8 @@ const STYLES = `
 
 export default function SurMusicPlayer() {
   const [preferences, setPreferences] = useState(loadPreferences);
+  const tx = useMemo(() => createTranslator(preferences.language), [preferences.language]);
+  const [stationLayout, setStationLayout] = useState(loadStationLayout);
   const [taste, setTaste] = useState(loadTaste);
   const [restored] = useState(loadQueue);
   const [favorites, setFavorites] = useState(loadFavorites);
@@ -501,7 +507,7 @@ export default function SurMusicPlayer() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const volume = preferences.volume;
-  const setVolume = value => setPreferences(old => ({ ...old, volume: value }));
+  const setVolume = (value) => setPreferences((old) => ({ ...old, volume: value }));
   const liked = useMemo(() => new Set(favorites.map((t) => resolveTrack(t, tracks)?.id || t.id)), [favorites, tracks]);
   const [scan, setScan] = useState(null);
   const [libraryLoading, setLibraryLoading] = useState(true);
@@ -544,8 +550,8 @@ export default function SurMusicPlayer() {
   const [tint, setTint] = useState(null);
   const shuffle = preferences.shuffle;
   const repeat = preferences.repeat;
-  const setShuffle = value => setPreferences(old => ({ ...old, shuffle: typeof value === "function" ? value(old.shuffle) : value }));
-  const setRepeat = value => setPreferences(old => ({ ...old, repeat: typeof value === "function" ? value(old.repeat) : value }));
+  const setShuffle = (value) => setPreferences((old) => ({ ...old, shuffle: typeof value === "function" ? value(old.shuffle) : value }));
+  const setRepeat = (value) => setPreferences((old) => ({ ...old, repeat: typeof value === "function" ? value(old.repeat) : value }));
   const [playlists, setPlaylists] = useState(() => loadPlaylists());
   const [activePlaylist, setActivePlaylist] = useState(null);
   const [addingTrack, setAddingTrack] = useState(null);
@@ -570,6 +576,7 @@ export default function SurMusicPlayer() {
   const currentEntry = currentIndex !== null ? queue[currentIndex] : null;
   const current = resolveTrack(currentEntry, tracks) || currentEntry;
   const audioPlaying = playingTrack?.id === current?.id && playingTrack?.src === current?.src;
+  const radioSong = useRadioMetadata(current, Boolean(current?.live && isPlaying && audioPlaying && !buffering));
   const browserUnsupported = Boolean(current && unsupportedTrackId === current.id);
   const radioPlayback = radioPlaybackState({ isPlaying, audioPlaying, buffering, reconnecting: Boolean(radioStatus), error: playbackErrorId === current?.id, unsupported: browserUnsupported });
   const playbackState = useRef(null);
@@ -578,7 +585,7 @@ export default function SurMusicPlayer() {
   const playlistTracks = activePlaylist ? activePlaylist.tracks.map((t) => resolveTrack(t, tracks) || t) : [];
   const library = useMemo(() => buildLibrary(tracks), [tracks]);
   const visibleStations = useMemo(() => filterStations(radioStations, { query: radioQuery, category: radioCategory, sort: radioSort }),
-    [radioStations, radioQuery, radioCategory, radioSort]);
+  [radioStations, radioQuery, radioCategory, radioSort]);
 
   function stopPlaybackWithError(e, exhausted = false) {
     const unsupported = e?.name === "UnsupportedAudioFormatError";
@@ -588,12 +595,12 @@ export default function SurMusicPlayer() {
     setIsPlaying(false);
     setBuffering(false);
     setPlaybackErrorId(current?.id);
-    setError(unsupported
-      ? `${current.title} uses ${current.codec} audio, which this browser cannot play. Open Raagam in Chrome or Safari, or choose an MP3 station.`
-      : e?.name === "NotAllowedError" ? "Tap Play to allow playback on this device."
-      : current?.live ? exhausted ? "This station is unavailable after 3 reconnect attempts. Retry or choose another station."
-        : "This station is unavailable. Retry or choose another station."
-      : "Could not play this song. Check your connection or reopen your music folder, then retry.");
+    setError(unsupported ?
+    `${current.title} uses ${current.codec} audio, which this browser cannot play. Open Raagam in Chrome or Safari, or choose an MP3 station.` :
+    e?.name === "NotAllowedError" ? "Tap Play to allow playback on this device." :
+    current?.live ? exhausted ? "This station is unavailable after 3 reconnect attempts. Retry or choose another station." :
+    "This station is unavailable. Retry or choose another station." :
+    "Could not play this song. Check your connection or reopen your music folder, then retry.");
   }
 
   function playbackFailure(e) {
@@ -609,7 +616,7 @@ export default function SurMusicPlayer() {
   function playAudio(audio) {
     setPlaybackErrorId(null);
     const unsupported = current?.live && radioCodecError(audio, current);
-    if (unsupported) { playbackFailure(unsupported); return; }
+    if (unsupported) {playbackFailure(unsupported);return;}
     setUnsupportedTrackId(null);
     const requested = { id: current?.id, src: current?.src };
     audio.play().catch((error) => {
@@ -625,9 +632,10 @@ export default function SurMusicPlayer() {
     shufflePlayed.current = new Set();
     shuffleHistory.current = [];
   }, [queue]);
-  useEffect(() => { saveFavorites(favorites); }, [favorites]);
-  useEffect(() => { savePreferences(preferences); }, [preferences]);
-  useEffect(() => { saveTaste(taste); }, [taste]);
+  useEffect(() => {saveFavorites(favorites);}, [favorites]);
+  useEffect(() => {savePreferences(preferences);}, [preferences]);
+  useEffect(() => {saveStationLayout(stationLayout);}, [stationLayout]);
+  useEffect(() => {saveTaste(taste);}, [taste]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 3500);
@@ -639,13 +647,13 @@ export default function SurMusicPlayer() {
     if (!current?.live || !current.src || !isPlaying || !audioRef.current) return;
     const recovery = recoverRadio(audioRef.current, {
       sources: radioStreamSources(current),
-      checkSupport: error => radioCodecError(audioRef.current, current, error),
-      onRetry: (attempt) => { setPlayingTrack(null); setBuffering(true); setRadioStatus(`Reconnecting to ${current.title}… (${attempt}/3)`); },
+      checkSupport: (error) => radioCodecError(audioRef.current, current, error),
+      onRetry: (attempt) => {setPlayingTrack(null);setBuffering(true);setRadioStatus(`Reconnecting to ${current.title}… (${attempt}/3)`);},
       onRecovered: () => setRadioStatus(""),
-      onFailure: e => stopPlaybackWithError(e, true),
+      onFailure: (e) => stopPlaybackWithError(e, true)
     });
     radioRecovery.current = recovery;
-    return () => { recovery.dispose(); radioRecovery.current = null; };
+    return () => {recovery.dispose();radioRecovery.current = null;};
   }, [current?.id, current?.src, isPlaying]);
 
   useEffect(() => {
@@ -680,9 +688,9 @@ export default function SurMusicPlayer() {
     if (!audio) return;
     if (isPlaying && current?.src) {
       setBuffering(true);
-      if (current.live) { audio.src = current.src; audio.load(); }
+      if (current.live) {audio.src = current.src;audio.load();}
       playAudio(audio);
-    } else { audio.pause(); setBuffering(false); }
+    } else {audio.pause();setBuffering(false);}
   }, [isPlaying]);
 
   useEffect(() => {
@@ -700,19 +708,19 @@ export default function SurMusicPlayer() {
     pause: () => setIsPlaying(false),
     next: () => next(),
     prev: () => prev(),
-    stop: () => { setIsPlaying(false); clearNowPlaying(); },
+    stop: () => {setIsPlaying(false);clearNowPlaying();}
   };
 
   useEffect(() => {
     let cleanup;
-    bindControls(nativeHandlers).then((fn) => { cleanup = fn; });
+    bindControls(nativeHandlers).then((fn) => {cleanup = fn;});
     return () => cleanup?.();
   }, []);
 
   useEffect(() => {
-    if (current) showNowPlaying(current, { isPlaying });
-    else clearNowPlaying();
-  }, [current?.id]);
+    if (current) showNowPlaying({ ...current, title: radioSong?.title || current.title, artist: radioSong?.artist || current.artist, album: radioSong?.film || current.album }, { isPlaying });else
+    clearNowPlaying();
+  }, [current?.id, radioSong?.title, radioSong?.artist, radioSong?.film]);
 
   useEffect(() => {
     if (current) updatePlayState(isPlaying);
@@ -735,13 +743,13 @@ export default function SurMusicPlayer() {
 
   // Sleep timer: pause when it runs out.
   useEffect(() => {
-    if (!sleepMinutes) { setSleepLeft(0); return; }
+    if (!sleepMinutes) {setSleepLeft(0);return;}
     // Background tabs can throttle intervals: use a deadline, not tick counts.
     const deadline = Date.now() + sleepMinutes * 60000;
     const tick = () => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setSleepLeft(left);
-      if (!left) { setIsPlaying(false); setSleepMinutes(0); }
+      if (!left) {setIsPlaying(false);setSleepMinutes(0);}
     };
     tick();
     const timer = setInterval(tick, 1000);
@@ -763,10 +771,10 @@ export default function SurMusicPlayer() {
       return;
     }
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: current.title,
-      artist: current.artist,
-      album: current.album,
-      artwork: current.cover ? [{ src: current.cover, sizes: "250x250", type: "image/jpeg" }] : [],
+      title: radioSong?.title || current.title,
+      artist: radioSong?.artist || current.artist,
+      album: radioSong?.film || current.album,
+      artwork: current.cover ? [{ src: current.cover, sizes: "250x250", type: "image/jpeg" }] : []
     });
     navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
 
@@ -775,33 +783,33 @@ export default function SurMusicPlayer() {
       if (audio) audio.currentTime = Math.max(0, audio.currentTime + offset);
     };
     const actions = [
-      ["play", () => setIsPlaying(true)],
-      ["pause", () => setIsPlaying(false)],
-      ["previoustrack", prev],
-      ["nexttrack", next],
-      ["stop", () => setIsPlaying(false)],
-      ["seekbackward", (d) => seekBy(-(d?.seekOffset || 10))],
-      ["seekforward", (d) => seekBy(d?.seekOffset || 10)],
-      ["seekto", (d) => {
-        if (audioRef.current && d?.seekTime != null) audioRef.current.currentTime = d.seekTime;
-      }],
-    ];
+    ["play", () => setIsPlaying(true)],
+    ["pause", () => setIsPlaying(false)],
+    ["previoustrack", prev],
+    ["nexttrack", next],
+    ["stop", () => setIsPlaying(false)],
+    ["seekbackward", (d) => seekBy(-(d?.seekOffset || 10))],
+    ["seekforward", (d) => seekBy(d?.seekOffset || 10)],
+    ["seekto", (d) => {
+      if (audioRef.current && d?.seekTime != null) audioRef.current.currentTime = d.seekTime;
+    }]];
+
     for (const [action, handler] of actions) {
       const seek = ["seekbackward", "seekforward", "seekto"].includes(action);
-      try { navigator.mediaSession.setActionHandler(action, current.live && seek ? null : handler); } catch { /* unsupported */ }
+      try {navigator.mediaSession.setActionHandler(action, current.live && seek ? null : handler);} catch {/* unsupported */}
     }
     return () => {
       for (const [action] of actions) {
-        try { navigator.mediaSession.setActionHandler(action, null); } catch { /* unsupported */ }
+        try {navigator.mediaSession.setActionHandler(action, null);} catch {/* unsupported */}
       }
     };
-  }, [current?.id, isPlaying, shuffle, repeat, currentIndex, queue]);
+  }, [current?.id, isPlaying, shuffle, repeat, currentIndex, queue, radioSong?.title, radioSong?.artist, radioSong?.film]);
 
   // Gives the lock screen a real progress bar rather than just a title.
   useEffect(() => {
     if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
     if (!current || current.live) {
-      try { navigator.mediaSession.setPositionState(); } catch { /* unsupported */ }
+      try {navigator.mediaSession.setPositionState();} catch {/* unsupported */}
       return;
     }
     if (!duration || !Number.isFinite(duration)) return;
@@ -809,9 +817,9 @@ export default function SurMusicPlayer() {
       navigator.mediaSession.setPositionState({
         duration,
         position: Math.min(currentTime, duration),
-        playbackRate: 1,
+        playbackRate: 1
       });
-    } catch { /* Safari throws on odd values */ }
+    } catch {/* Safari throws on odd values */}
   }, [current?.id, duration, Math.floor(currentTime)]);
 
   function addTracks(incoming) {
@@ -837,12 +845,12 @@ export default function SurMusicPlayer() {
     let loaded = [];
     loadDeviceTracks().then((saved) => {
       loaded = saved;
-      if (active) addTracks(saved);
-      else releaseDeviceTracks(saved);
+      if (active) addTracks(saved);else
+      releaseDeviceTracks(saved);
     }).catch(() => {
       if (active) setError("Could not open saved music. You can still add songs for this session.");
-    }).finally(() => { if (active) setLibraryLoading(false); });
-    return () => { active = false; releaseDeviceTracks(loaded); };
+    }).finally(() => {if (active) setLibraryLoading(false);});
+    return () => {active = false;releaseDeviceTracks(loaded);};
   }, []);
 
   async function removeLocal(track) {
@@ -853,7 +861,7 @@ export default function SurMusicPlayer() {
       setQueue((old) => old.map((t) => t.id === track.id ? storedTrack(t) : t));
       setNotice("Removed from this device library. Your original file is unchanged.");
       releaseDeviceTracks([track]);
-    } catch { setError("Could not remove the saved song. Please try again."); }
+    } catch {setError("Could not remove the saved song. Please try again.");}
   }
 
   async function importLocal({ folder = true } = {}) {
@@ -1080,24 +1088,24 @@ export default function SurMusicPlayer() {
   }
 
   useEffect(() => {
-    if (!current) { setLyrics(null); return; }
+    if (!current) {setLyrics(null);return;}
     let cancelled = false;
     setLyrics(null);
     setLyricsBusy(true);
-    fetchLyrics(current)
-      .then((found) => { if (!cancelled) setLyrics(found); })
-      .finally(() => { if (!cancelled) setLyricsBusy(false); });
-    return () => { cancelled = true; };
+    fetchLyrics(current).
+    then((found) => {if (!cancelled) setLyrics(found);}).
+    finally(() => {if (!cancelled) setLyricsBusy(false);});
+    return () => {cancelled = true;};
   }, [current?.id]);
 
   useEffect(() => {
     let cancelled = false;
-    dominantColour(current?.cover).then((c) => { if (!cancelled) setTint(c); });
-    return () => { cancelled = true; };
+    dominantColour(current?.cover).then((c) => {if (!cancelled) setTint(c);});
+    return () => {cancelled = true;};
   }, [current?.cover]);
 
   const activeLyric = useMemo(
-    () => (lyrics?.synced?.length ? activeLineAt(lyrics.synced, currentTime + 0.35) : -1),
+    () => lyrics?.synced?.length ? activeLineAt(lyrics.synced, currentTime + 0.35) : -1,
     [lyrics, currentTime]
   );
 
@@ -1109,14 +1117,14 @@ export default function SurMusicPlayer() {
     const onKey = (e) => {
       if (e.key === "Escape") setNowOpen(false);
       if (e.key !== "Tab") return;
-      const controls = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), select, a[href]')]
-        .filter((el) => el.getClientRects().length);
-      const first = controls[0], last = controls[controls.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+      const controls = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), select, a[href]')].
+      filter((el) => el.getClientRects().length);
+      const first = controls[0],last = controls[controls.length - 1];
+      if (e.shiftKey && document.activeElement === first) {e.preventDefault();last?.focus();} else
+      if (!e.shiftKey && document.activeElement === last) {e.preventDefault();first?.focus();}
     };
     window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); previous?.focus?.(); };
+    return () => {window.removeEventListener("keydown", onKey);previous?.focus?.();};
   }, [nowOpen]);
 
   async function importPlaylist() {
@@ -1138,9 +1146,9 @@ export default function SurMusicPlayer() {
 
   function sharePlaylist(playlist) {
     const skipped = exportPlaylist(playlist);
-    setError(skipped
-      ? `Shared ${playlist.tracks.length - skipped} streamable songs. ${skipped} local file${skipped === 1 ? "" : "s"} left out — only you have those.`
-      : "");
+    setError(skipped ?
+    `Shared ${playlist.tracks.length - skipped} streamable songs. ${skipped} local file${skipped === 1 ? "" : "s"} left out — only you have those.` :
+    "");
   }
 
   function playRecent(entry) {
@@ -1171,7 +1179,7 @@ export default function SurMusicPlayer() {
 
   function playFrom(list, index) {
     const track = resolveTrack(list[index], tracks);
-    if (!track) { setError("Add this song again to play it. It is not saved on this device."); return; }
+    if (!track) {setError("Add this song again to play it. It is not saved on this device.");return;}
     pendingSeek.current = null;
     shufflePlayed.current = new Set([index]);
     shuffleHistory.current = [];
@@ -1183,42 +1191,42 @@ export default function SurMusicPlayer() {
   }
 
   function updatePreferences(patch) {
-    setPreferences(old => ({ ...old, ...patch, ...("keepPlaying" in patch
-      ? { repeat: patch.keepPlaying ? "all" : "off" } : {}) }));
+    setPreferences((old) => ({ ...old, ...patch, ...("keepPlaying" in patch ?
+      { repeat: patch.keepPlaying ? "all" : "off" } : {}) }));
   }
 
   function playPersonalMix(entries) {
     const songs = playableSongs(entries, tracks, taste);
-    if (!songs.length) { setNotice("Add and heart some songs to start your personal mix."); return; }
+    if (!songs.length) {setNotice("Add and heart some songs to start your personal mix.");return;}
     setRepeat(preferences.keepPlaying ? "all" : "off");
     playFrom(songs, preferences.shuffle ? Math.floor(Math.random() * songs.length) : 0);
     setNotice(`${songs.length} songs · ${preferences.keepPlaying ? "Keep playing is on" : "Stops at the end"}`);
   }
 
   function updateTaste(id, preference) {
-    setTaste(old => {
+    setTaste((old) => {
       const next = { ...old };
-      if (preference) next[id] = preference; else delete next[id];
+      if (preference) next[id] = preference;else delete next[id];
       return next;
     });
-    setNotice(preference === "hidden" ? "Hidden from your next personal mix. Your favourite is still saved."
-      : preference === "less" ? "Your next discovery mix will favour other songs."
-      : preference === "more" ? "Your next discovery mix will include more like this." : "Song feedback reset.");
+    setNotice(preference === "hidden" ? "Hidden from your next personal mix. Your favourite is still saved." :
+    preference === "less" ? "Your next discovery mix will favour other songs." :
+    preference === "more" ? "Your next discovery mix will include more like this." : "Song feedback reset.");
   }
 
   function openRadioFor(term) {
-    setRadioQuery(term); setRadioCategory("all"); setRadioSort("featured"); setView("radio");
+    setRadioQuery(term);setRadioCategory("all");setRadioSort("featured");setView("radio");
   }
 
   function playRadio(station, list = radioStations) {
-    if (current?.id === station.id && isPlaying) { setIsPlaying(false); return; }
+    if (current?.id === station.id && isPlaying) {setIsPlaying(false);return;}
     const choices = list.some((s) => s.id === station.id) ? list : [station, ...list];
     playFrom(choices, choices.findIndex((s) => s.id === station.id));
   }
 
   function enqueue(track, next = false) {
     const resolved = resolveTrack(track, tracks);
-    if (!resolved) { setError("Add this song to your device library first."); return; }
+    if (!resolved) {setError("Add this song to your device library first.");return;}
     setQueue((old) => {
       const copy = [...old];
       copy.splice(next && currentIndex !== null ? currentIndex + 1 : copy.length, 0, resolved);
@@ -1259,7 +1267,7 @@ export default function SurMusicPlayer() {
 
   function togglePlay() {
     if (!current) return;
-    if (!resolveTrack(current, tracks)) { setError("Add this song again to play it. It is not saved on this device."); return; }
+    if (!resolveTrack(current, tracks)) {setError("Add this song again to play it. It is not saved on this device.");return;}
     setError("");
     setIsPlaying((p) => !p);
   }
@@ -1269,8 +1277,8 @@ export default function SurMusicPlayer() {
     setError("");
     setPlayingTrack(null);
     setBuffering(true);
-    if (!isPlaying) setIsPlaying(true);
-    else { audioRef.current.load(); playAudio(audioRef.current); }
+    if (!isPlaying) setIsPlaying(true);else
+    {audioRef.current.load();playAudio(audioRef.current);}
   }
 
   function chooseAnotherStation() {
@@ -1310,7 +1318,7 @@ export default function SurMusicPlayer() {
       shufflePlayed.current.add(currentIndex);
       let available = queue.map((_, i) => i).filter((i) => !shufflePlayed.current.has(i));
       if (!available.length) {
-        if (repeat === "off") { setIsPlaying(false); return; }
+        if (repeat === "off") {setIsPlaying(false);return;}
         shufflePlayed.current = new Set([currentIndex]);
         available = queue.map((_, i) => i).filter((i) => i !== currentIndex);
       }
@@ -1319,8 +1327,8 @@ export default function SurMusicPlayer() {
       shufflePlayed.current.add(n);
       setCurrentIndex(n);
       if (queue[n]?.id === current?.id && audioRef.current) {
-        if (current.live) audioRef.current.load();
-        else audioRef.current.currentTime = 0;
+        if (current.live) audioRef.current.load();else
+        audioRef.current.currentTime = 0;
         playAudio(audioRef.current);
       }
       setIsPlaying(true);
@@ -1328,7 +1336,7 @@ export default function SurMusicPlayer() {
     }
     const n = currentIndex + delta;
     if (n >= queue.length) {
-      if (repeat === "off") { setIsPlaying(false); return; }
+      if (repeat === "off") {setIsPlaying(false);return;}
       setCurrentIndex(0);
     } else if (n < 0) {
       setCurrentIndex(queue.length - 1);
@@ -1337,8 +1345,8 @@ export default function SurMusicPlayer() {
     }
     const destination = n >= queue.length ? 0 : n < 0 ? queue.length - 1 : n;
     if (queue[destination]?.id === current?.id && audioRef.current) {
-      if (current.live) audioRef.current.load();
-      else audioRef.current.currentTime = 0;
+      if (current.live) audioRef.current.load();else
+      audioRef.current.currentTime = 0;
       playAudio(audioRef.current);
     }
     setIsPlaying(true);
@@ -1374,8 +1382,9 @@ export default function SurMusicPlayer() {
   function toggleLike(id, station = null) {
     const entry = station || [...tracks, ...queue, ...recent, ...favorites].find((t) => t.id === id);
     if (!entry) return;
-    setFavorites((old) => old.some((t) => (resolveTrack(t, tracks)?.id || t.id) === id)
-      ? old.filter((t) => (resolveTrack(t, tracks)?.id || t.id) !== id) : [...old, storedTrack(entry)]);
+    if (entry.source === "radio" && liked.has(id)) setStationLayout((old) => forgetStation(old, id));
+    setFavorites((old) => old.some((t) => (resolveTrack(t, tracks)?.id || t.id) === id) ?
+    old.filter((t) => (resolveTrack(t, tracks)?.id || t.id) !== id) : [...old, storedTrack(entry)]);
   }
 
   function openCollection(kind, name) {
@@ -1387,286 +1396,291 @@ export default function SurMusicPlayer() {
     () => searchEverything(query, {
       tracks,
       directors: library.directors.map((c) => c.name),
-      actors: library.actors.map((c) => c.name),
+      actors: library.actors.map((c) => c.name)
     }),
     [tracks, library, query]
   );
   const likedTracks = useMemo(() => favorites.map((t) => resolveTrack(t, tracks) || t), [tracks, favorites]);
   const favoriteAlbums = useMemo(() => buildLibrary(likedTracks).albums, [likedTracks]);
-  const favoriteStations = likedTracks.filter((t) => t.source === "radio");
+  const favoriteStations = orderStations(likedTracks.filter((t) => t.source === "radio"), stationLayout);
   const favoriteSongs = likedTracks.filter((t) => t.source !== "radio");
   const personalFavorites = useMemo(() => playableSongs(favorites, tracks, taste), [favorites, tracks, taste]);
   const personalMix = useMemo(() => buildPersonalMix({ library: tracks, favorites, recent, taste, mode: preferences.mixMode }),
-    [tracks, favorites, recent, taste, preferences.mixMode]);
+  [tracks, favorites, recent, taste, preferences.mixMode]);
   const songCollections = useMemo(() => personalCollections(personalFavorites), [personalFavorites]);
   const recentSongs = playableSongs(recent, tracks, taste).slice(0, 6);
   const resumeSong = resolveTrack(resume?.track, tracks);
   const continueSong = isSong(current) && current.src ? current : isSong(resumeSong) ? resumeSong : null;
   const tasteEntries = Object.entries(taste).map(([id, preference]) => ({ id, preference,
-    title: [...tracks, ...favorites, ...recent].find(track => track.id === id)?.title || "Saved song" }));
+    title: [...tracks, ...favorites, ...recent].find((track) => track.id === id)?.title || "Saved song" }));
   const recentStations = recent.filter((t) => t.source === "radio" && t.src);
   const heroStation = current?.source === "radio" ? current : recentStations[0] || featuredStations()[0];
-  const radioChoices = current?.source === "radio"
-    ? (stepRadioStation(displayQueue, currentIndex, 0, radioStations)?.queue || radioStations).filter((t) => t.source === "radio") : [];
+  const radioChoices = current?.source === "radio" ?
+  (stepRadioStation(displayQueue, currentIndex, 0, radioStations)?.queue || radioStations).filter((t) => t.source === "radio") : [];
   const searchedStations = query.trim() ? filterStations(radioStations, { query }).slice(0, 12) : [];
-  const stationProps = { current, isPlaying, radioPlayback, liked, onPlay: playRadio, onFavorite: (station) => toggleLike(station.id, station) };
+  const stationProps = { current, isPlaying, radioPlayback, radioSong, liked, onPlay: playRadio, onFavorite: (station) => toggleLike(station.id, station),
+    pinnedStations: stationLayout.pinned,
+    onPinStation: (id) => setStationLayout((old) => toggleStationPin(old, id)),
+    onMoveStation: (id, delta) => setStationLayout((old) => moveStation(favoriteStations, old, id, delta)) };
 
   const collectionsFor = library;
-  const activeCollection = selected
-    ? collectionsFor[selected.kind === "album" ? "albums"
-      : selected.kind === "director" ? "directors"
-      : selected.kind === "actor" ? "actors" : "genres"]
-        .find((c) => c.name === selected.name)
-    : null;
+  const activeCollection = selected ?
+  collectionsFor[selected.kind === "album" ? "albums" :
+  selected.kind === "director" ? "directors" :
+  selected.kind === "actor" ? "actors" : "genres"].
+  find((c) => c.name === selected.name) :
+  null;
 
   const isEmpty = tracks.length === 0;
 
   return (
+    <I18nProvider language={preferences.language}>
     <TrackActions.Provider value={{ enqueue, onAdd: setAddingTrack, removeLocal, onTaste: updateTaste, taste }}>
     <div className={`sur-root rg-theme-${preferences.theme}${preferences.largeText ? " rg-large-text" : ""}`} style={{ "--listening-scene": `url("${listeningScene}")` }}>
       <style>{STYLES}</style>
       <audio
-        ref={audioRef}
-        preload="none"
-        onTimeUpdate={(e) => { setCurrentTime(e.target.currentTime); playbackPosition.current = { id: current?.id, position: e.target.currentTime }; }}
-        onLoadedMetadata={(e) => {
-          setDuration(Number.isFinite(e.target.duration) ? e.target.duration : 0);
-          if (pendingSeek.current?.id === current?.id) {
-            e.target.currentTime = Math.min(pendingSeek.current.position, e.target.duration || pendingSeek.current.position);
-            pendingSeek.current = null;
-          }
-        }}
-        onError={() => { if (!current?.live && audioRef.current?.hasAttribute("src")) playbackFailure(); }}
-        onWaiting={() => { setPlayingTrack(null); if (isPlaying) setBuffering(true); }}
-        onStalled={(e) => { if (isPlaying && e.currentTarget.readyState < 3) { setPlayingTrack(null); setBuffering(true); } }}
-        onPause={() => { setPlayingTrack(null); setBuffering(false); }}
-        onPlaying={() => { setPlayingTrack({ id: current?.id, src: current?.src }); setBuffering(false); setError(""); }}
-        onEnded={onTrackEnded}
-      />
+            ref={audioRef}
+            preload="none"
+            onTimeUpdate={(e) => {setCurrentTime(e.target.currentTime);playbackPosition.current = { id: current?.id, position: e.target.currentTime };}}
+            onLoadedMetadata={(e) => {
+              setDuration(Number.isFinite(e.target.duration) ? e.target.duration : 0);
+              if (pendingSeek.current?.id === current?.id) {
+                e.target.currentTime = Math.min(pendingSeek.current.position, e.target.duration || pendingSeek.current.position);
+                pendingSeek.current = null;
+              }
+            }}
+            onError={() => {if (!current?.live && audioRef.current?.hasAttribute("src")) playbackFailure();}}
+            onWaiting={() => {setPlayingTrack(null);if (isPlaying) setBuffering(true);}}
+            onStalled={(e) => {if (isPlaying && e.currentTarget.readyState < 3) {setPlayingTrack(null);setBuffering(true);}}}
+            onPause={() => {setPlayingTrack(null);setBuffering(false);}}
+            onPlaying={() => {setPlayingTrack({ id: current?.id, src: current?.src });setBuffering(false);setError("");}}
+            onEnded={onTrackEnded} />
+
 
       <aside className="sur-sidebar" inert={nowOpen ? "" : undefined}>
-        <div className="sur-logo sur-display" aria-label="Raagam — Tamil radio & music">
+        <div className="sur-logo sur-display" aria-label={tx("Raagam — Tamil radio & music")}>
           <img src={brandMark} alt="" />
-          <span className="sur-logo-wordmark"><strong>raagam</strong><small>Tamil radio &amp; music</small></span>
+          <span className="sur-logo-wordmark"><strong>{tx("raagam")}</strong><small>{tx("Tamil radio & music")}</small></span>
         </div>
-        <nav className="sur-nav" aria-label="Main navigation">
+        <nav className="sur-nav" aria-label={tx("Main navigation")}>
           {NAV_ITEMS.map(([label, target, Icon]) => <button key={target}
-            className={`sur-navbtn ${view === target || (target === "library" && !["for-you", "radio", "liked", "search", "online", "preferences"].includes(view)) ? "active" : ""}`}
-            aria-current={view === target ? "page" : undefined} onClick={() => { setView(target); setSelected(null); }}>
-            <Icon size={18} /><span>{label}</span>
+              className={`sur-navbtn ${view === target || target === "library" && !["for-you", "radio", "liked", "search", "online", "preferences"].includes(view) ? "active" : ""}`}
+              aria-current={view === target ? "page" : undefined} onClick={() => {setView(target);setSelected(null);}}>
+            <Icon size={18} /><span>{tx(label)}</span>
           </button>)}
           <button className={`sur-navbtn ${view === "online" ? "active" : ""}`} aria-current={view === "online" ? "page" : undefined}
-            onClick={() => setView("online")}><Globe size={18} /><span>Online songs</span></button>
+              onClick={() => setView("online")}><Globe size={18} /><span>{tx("Online songs")}</span></button>
         </nav>
         <nav className="sur-nav sur-nav-foot">
-          <button className={`sur-navbtn ${view === "preferences" ? "active" : ""}`} onClick={() => setView("preferences")}><Settings2 size={18} /><span>Make it yours</span></button>
-          <button className="sur-navbtn" title="Add songs" onClick={() => importLocal({ folder: false })} disabled={!!scan || libraryLoading}>
+          <button className={`sur-navbtn ${view === "preferences" ? "active" : ""}`} onClick={() => setView("preferences")}><Settings2 size={18} /><span>{tx("Make it yours")}</span></button>
+          <button className="sur-navbtn" title={tx("Add songs")} onClick={() => importLocal({ folder: false })} disabled={!!scan || libraryLoading}>
             {scan ? <Loader2 size={17} className="sur-spin-icon" /> : <FolderPlus size={17} />}
-            <span>{scan ? "Scanning…" : "Add my music"}</span>
+            <span>{tx(scan ? "Scanning…" : "Add my music")}</span>
           </button>
         </nav>
       </aside>
 
       <main className="sur-main" inert={nowOpen ? "" : undefined}>
+        <div className="rg-utility-bar"><LanguageSwitch language={preferences.language} onChange={(language) => updatePreferences({ language })} /></div>
         {!["for-you", "radio", "online", "preferences"].includes(view) && <div className="sur-topbar">
           <div className="sur-searchwrap">
             <Search size={15} />
             <input
-              aria-label="Search music and stations"
-              placeholder="Search stations, songs and artists"
-              value={query}
-              onChange={(e) => { setQuery(e.target.value); setView("search"); }}
-            />
+                  aria-label={tx("Search music and stations")}
+                  placeholder={tx("Search stations, songs and artists")}
+                  value={query}
+                  onChange={(e) => {setQuery(e.target.value);setView("search");}} />
+
           </div>
         </div>}
 
-        {error && <PlaybackError message={error} unsupported={browserUnsupported} onCopyLink={copyAppLink}
-          live={current?.live && playbackErrorId === current.id} onRetry={current?.src ? retryPlayback : null} onChooseStation={chooseAnotherStation} />}
-        {notice && <p className="sur-notice" role="status">{notice}</p>}
-        {buffering && <p className="sur-progress" role="status"><Loader2 size={14} className="sur-spin-icon" /> {radioStatus || "Buffering…"}</p>}
+        {tx(error && <PlaybackError message={error} unsupported={browserUnsupported} onCopyLink={copyAppLink}
+            live={current?.live && playbackErrorId === current.id} onRetry={current?.src ? retryPlayback : null} onChooseStation={chooseAnotherStation} />)}
+        {tx(notice && <p className="sur-notice" role="status">{notice}</p>)}
+        {buffering && <p className="sur-progress" role="status"><Loader2 size={14} className="sur-spin-icon" /> {tx(radioStatus || "Buffering…")}</p>}
 
         {view === "for-you" && <PersonalHome preferences={preferences} onPreferences={updatePreferences}
-          mix={personalMix} favoriteCount={favoriteSongs.filter(isSong).length}
-          hiddenOnly={personalMix.length === 0 && playableSongs(favorites, tracks).length > 0}
-          collections={songCollections} recentSongs={recentSongs} current={current} isPlaying={isPlaying}
-          heroStation={heroStation} favoriteStations={favoriteStations} recentStations={recentStations} stationProps={stationProps}
-          busy={libraryLoading || Boolean(scan)} onPlayMix={playPersonalMix}
-          onChooseSongs={() => setView("library")} onRadio={openRadioFor} onSettings={() => setView("preferences")}
-          continueTrack={continueSong} onContinue={() => {
-            if (current?.id === continueSong?.id) setIsPlaying(true); else continueListening();
-          }} renderSongs={songs => <TrackList tracks={songs} onPlay={index => playFrom(songs, index)} currentId={current?.id}
+            mix={personalMix} favoriteCount={favoriteSongs.filter(isSong).length}
+            hiddenOnly={personalMix.length === 0 && playableSongs(favorites, tracks).length > 0}
+            collections={songCollections} recentSongs={recentSongs} current={current} isPlaying={isPlaying}
+            heroStation={heroStation} favoriteStations={favoriteStations} recentStations={recentStations} stationProps={stationProps}
+            busy={libraryLoading || Boolean(scan)} onPlayMix={playPersonalMix}
+            onChooseSongs={() => setView("library")} onRadio={openRadioFor} onSettings={() => setView("preferences")}
+            continueTrack={continueSong} onContinue={() => {
+              if (current?.id === continueSong?.id) setIsPlaying(true);else continueListening();
+            }} renderSongs={(songs) => <TrackList tracks={songs} onPlay={(index) => playFrom(songs, index)} currentId={current?.id}
             isPlaying={isPlaying} liked={liked} onToggleLike={toggleLike} onAdd={setAddingTrack} />} />}
 
         {view === "preferences" && <ListeningPreferences preferences={preferences} onChange={updatePreferences}
-          onBack={() => setView("for-you")} tasteEntries={tasteEntries} onTaste={updateTaste} onReset={() => {
-            setPreferences({ ...DEFAULT_PREFERENCES }); setTaste({}); setNotice("Listening preferences reset. Your favourites and music are still here.");
-          }} />}
+            onBack={() => setView("for-you")} tasteEntries={tasteEntries} onTaste={updateTaste} onReset={() => {
+              setPreferences({ ...DEFAULT_PREFERENCES });setTaste({});setNotice("Listening preferences reset. Your favourites and music are still here.");
+            }} />}
 
         {view === "songs" && <>
-          <h1 className="sur-heading sur-display">My songs</h1>
-          <p className="sur-subtext">{tracks.length} songs in your library</p>
+          <h1 className="sur-heading sur-display">{tx("My songs")}</h1>
+          <p className="sur-subtext">{tracks.length}{" "}{tx("songs in your library")}</p>
           <div className="sur-actions">
-            <button className="sur-btn primary" onClick={() => importLocal({ folder: false })} disabled={!!scan || libraryLoading}><Plus size={16} /> Add songs</button>
-            <button className="sur-btn" onClick={() => importLocal()} disabled={!!scan || libraryLoading}><FolderPlus size={16} /> Add music folder</button>
+            <button className="sur-btn primary" onClick={() => importLocal({ folder: false })} disabled={!!scan || libraryLoading}><Plus size={16} />{" "}{tx("Add songs")}</button>
+            <button className="sur-btn" onClick={() => importLocal()} disabled={!!scan || libraryLoading}><FolderPlus size={16} />{" "}{tx("Add music folder")}</button>
           </div>
-          {isEmpty ? <p className="sur-empty">Add song files to start listening.</p> :
-            <TrackList tracks={tracks} onPlay={(idx) => playFrom(tracks, idx)} currentId={current?.id} isPlaying={isPlaying}
+          {isEmpty ? <p className="sur-empty">{tx("Add song files to start listening.")}</p> :
+              <TrackList tracks={tracks} onPlay={(idx) => playFrom(tracks, idx)} currentId={current?.id} isPlaying={isPlaying}
               liked={liked} onToggleLike={toggleLike} onAdd={setAddingTrack} />}
         </>}
         {view === "library" && <>
-          <h1 className="sur-heading sur-display">Your library</h1>
-          <p className="sur-subtext">Your music, your playlists. No subscription.</p>
+          <h1 className="sur-heading sur-display">{tx("Your library")}</h1>
+          <p className="sur-subtext">{tx("Your music, your playlists. No subscription.")}</p>
           <div className="sur-sources">
             {[["All songs", "songs", Music2], ["Favourites", "liked", Heart], ["Albums", "albums", Disc3], ["Playlists", "playlists", ListMusic],
-              ["Up next", "queue", ListPlus], ["Music directors", "directors", UserRound], ["Actors", "actors", Clapperboard],
-              ["Genres", "genres", Tags], ["Free music", "discover", Globe],
-              ["Tamil radio", "radio", RadioTower], ["Online songs", "online", Globe], ["Podcasts", "podcasts", Mic], ["My server", "server", Server]].map(([label, target, Icon]) =>
+                ["Up next", "queue", ListPlus], ["Music directors", "directors", UserRound], ["Actors", "actors", Clapperboard],
+                ["Genres", "genres", Tags], ["Free music", "discover", Globe],
+                ["Tamil radio", "radio", RadioTower], ["Online songs", "online", Globe], ["Podcasts", "podcasts", Mic], ["My server", "server", Server]].map(([label, target, Icon]) =>
                 <button key={target} className="sur-source" onClick={() => {
-                  setView(target); setSelected(null); setActivePlaylist(null); setOpenShow(null);
-                }}><Icon size={22} /><span className="t">{label}</span></button>)}
+                  setView(target);setSelected(null);setActivePlaylist(null);setOpenShow(null);
+                }}><Icon size={22} /><span className="t">{tx(label)}</span></button>)}
           </div>
-          <button className="sur-btn primary" onClick={importLocal} disabled={!!scan || libraryLoading}><FolderPlus size={16} /> Add my music</button>
+          <button className="sur-btn primary" onClick={importLocal} disabled={!!scan || libraryLoading}><FolderPlus size={16} />{" "}{tx("Add my music")}</button>
         </>}
-        {libraryLoading && <p className="sur-progress" role="status">Opening your music…</p>}
-        {scan && <p className="sur-progress">Reading tags… {scan.done} / {scan.total}</p>}
+        {libraryLoading && <p className="sur-progress" role="status">{tx("Opening your music…")}</p>}
+        {scan && <p className="sur-progress">{tx("Reading tags…")}{" "}{scan.done} / {scan.total}</p>}
 
-        {view === "home" && (
-          <>
-            <h1 className="sur-heading sur-display">Welcome back</h1>
+        {view === "home" &&
+            <>
+            <h1 className="sur-heading sur-display">{tx("Welcome back")}</h1>
             <p className="sur-subtext">
-              {isEmpty ? "Add your songs or tune in to Tamil radio." : `${tracks.length} songs ready to play.`}
+              {tx(isEmpty ? "Add your songs or tune in to Tamil radio." : `${tracks.length} songs ready to play.`)}
             </p>
             <div className="sur-actions">
-              <button className="sur-btn primary" onClick={() => importLocal({ folder: false })} disabled={!!scan || libraryLoading}><Plus size={16} /> Add songs</button>
+              <button className="sur-btn primary" onClick={() => importLocal({ folder: false })} disabled={!!scan || libraryLoading}><Plus size={16} />{" "}{tx("Add songs")}</button>
               <button className="sur-btn" onClick={importLocal} disabled={!!scan || libraryLoading}>
                 {scan ? <Loader2 size={16} className="sur-spin-icon" /> : <FolderPlus size={16} />}
-                {scan ? "Scanning…" : "Add music folder"}
+                {tx(scan ? "Scanning…" : "Add music folder")}
               </button>
-              {savedFolder && isEmpty && (
+              {savedFolder && isEmpty &&
                 <button className="sur-btn" onClick={() => loadFromHandle(savedFolder)} disabled={!!scan || libraryLoading}>
-                  <FolderPlus size={16} /> Reopen “{savedFolder.name}”
+                  <FolderPlus size={16} />{" "}{tx("Reopen “")}{savedFolder.name}”
                 </button>
-              )}
-              {savedFolder && (
+                }
+              {savedFolder &&
                 <button
                   className="sur-btn"
-                  title="Forget the saved folder"
-                  onClick={() => { clearFolderHandle(); setSavedFolder(null); }}
-                >
-                  <Trash2 size={16} /> Forget folder
-                </button>
-              )}
-              <button className="sur-btn" onClick={() => setView("songs")}>My songs</button>
-              <button className="sur-btn" onClick={() => setView("radio")}>
-                <RadioTower size={16} /> Listen to Tamil radio
-              </button>
-            </div>
-            <p className="sur-note">Imported songs are stored on this device and reopen automatically. Nothing is uploaded.
-              Browser storage uses device space; clearing site data removes these copies.</p>
-            {isEmpty && (
-              <p className="sur-note">
-                Your files stay on this device — nothing is uploaded. Album, music director and
-                genre are read from each file's tags, or from the folder names when tags are missing.
-                {supportsPersistentFolder()
-                  ? " The folder is remembered, so next time it's one click to reopen."
-                  : " This browser can't remember folders — Chrome or Edge can."}
-              </p>
-            )}
+                  title={tx("Forget the saved folder")}
+                  onClick={() => {clearFolderHandle();setSavedFolder(null);}}>
 
-            {resume && (
+                  <Trash2 size={16} />{" "}{tx("Forget folder")}
+                </button>
+                }
+              <button className="sur-btn" onClick={() => setView("songs")}>{tx("My songs")}</button>
+              <button className="sur-btn" onClick={() => setView("radio")}>
+                <RadioTower size={16} />{" "}{tx("Listen to Tamil radio")}
+                </button>
+            </div>
+            <p className="sur-note">{tx("Imported songs are stored on this device and reopen automatically. Nothing is uploaded. Browser storage uses device space; clearing site data removes these copies.")}
+              </p>
+            {isEmpty &&
+              <p className="sur-note">{tx("Your files stay on this device — nothing is uploaded. Album, music director and genre are read from each file's tags, or from the folder names when tags are missing.")}
+
+
+                {tx(supportsPersistentFolder() ?
+                " The folder is remembered, so next time it's one click to reopen." :
+                " This browser can't remember folders — Chrome or Edge can.")}
+              </p>
+              }
+
+            {resume &&
               <div className="sur-resume">
                 <Cover src={resume.track.cover} seed={resume.track.album || resume.track.title} size={20} />
                 <div className="sur-resume-meta">
-                  <p className="t">Continue — {resume.track.title}</p>
-                  <p className="a">{resume.track.artist} · stopped at {fmtTime(resume.position)}</p>
+                  <p className="t">{tx("Continue —")}{" "}{resume.track.title}</p>
+                  <p className="a">{resume.track.artist}{" "}{tx("· stopped at")}{" "}{fmtTime(resume.position)}</p>
                 </div>
                 <button className="sur-btn primary" onClick={continueListening}>
-                  <Play size={15} /> Resume
+                  <Play size={15} />{" "}{tx("Resume")}
                 </button>
-                <button className="sur-btn" onClick={() => { clearResume(); setResume(null); }}>
-                  Dismiss
+                <button className="sur-btn" onClick={() => {clearResume();setResume(null);}}>{tx("Dismiss")}
+
                 </button>
               </div>
-            )}
+              }
 
-            {recent.length > 0 && (
+            {recent.length > 0 &&
               <div className="sur-section">
                 <div className="sur-section-title">
-                  <h2>Recently played</h2>
+                  <h2>{tx("Recently played")}</h2>
                   <span className="tag">{recent.length}</span>
                   <button
                     className="sur-heart"
-                    title="Clear history"
-                    onClick={() => { clearRecent(); setRecent([]); }}
-                  >
+                    title={tx("Clear history")}
+                    onClick={() => {clearRecent();setRecent([]);}}>
+
                     <Trash2 size={14} />
                   </button>
                 </div>
                 <div className="sur-row">
-                  {recent.slice(0, 12).map((entry) => (
-                    <div className="sur-card" key={entry.id} onClick={() => playRecent(entry)}>
+                  {recent.slice(0, 12).map((entry) =>
+                  <div className="sur-card" key={entry.id} onClick={() => playRecent(entry)}>
                       <div className="sur-tile-art" style={{ marginBottom: 10 }}>
                         <Cover src={entry.cover} seed={entry.album || entry.title} size={24} />
                       </div>
                       <p className="sur-card-title">{entry.title}</p>
                       <p className="sur-card-artist">{entry.artist}</p>
                     </div>
-                  ))}
+                  )}
                 </div>
               </div>
-            )}
+              }
 
             {likedTracks.length > 0 && <div className="sur-section">
-              <div className="sur-section-title"><h2>Your favorites</h2><button className="sur-btn" onClick={() => setView("liked")}>See all</button></div>
+              <div className="sur-section-title"><h2>{tx("Your favorites")}</h2><button className="sur-btn" onClick={() => setView("liked")}>{tx("See all")}</button></div>
               <TrackList tracks={likedTracks.slice(0, 5)} onPlay={(idx) => playFrom(likedTracks, idx)} currentId={current?.id}
                 isPlaying={isPlaying} liked={liked} onToggleLike={toggleLike} onAdd={setAddingTrack} />
             </div>}
-            {favoriteAlbums.length > 0 && <SectionRow title="Favorite albums" items={favoriteAlbums.slice(0, 10)} onOpen={(album) => {
-              const loaded = library.albums.find((a) => a.name === album.name);
-              if (loaded) openCollection("album", album.name);
-              else playFrom(album.tracks, 0);
-            }} />}
+            {favoriteAlbums.length > 0 && <SectionRow title={tx("Favorite albums")} items={favoriteAlbums.slice(0, 10)} onOpen={(album) => {
+                const loaded = library.albums.find((a) => a.name === album.name);
+                if (loaded) openCollection("album", album.name);else
+                playFrom(album.tracks, 0);
+              }} />}
             {playlists.length > 0 && <div className="sur-section">
-              <div className="sur-section-title"><h2>Made by you</h2></div>
+              <div className="sur-section-title"><h2>{tx("Made by you")}</h2></div>
               <div className="sur-sources">{playlists.slice(0, 6).map((playlist) => <button className="sur-source" key={playlist.id}
-                onClick={() => { setActivePlaylist(playlist); setView("playlists"); }}><ListMusic size={22} />
-                <span className="t">{playlist.name}</span><span className="a">{playlist.tracks.length} songs</span></button>)}</div>
+                  onClick={() => {setActivePlaylist(playlist);setView("playlists");}}><ListMusic size={22} />
+                <span className="t">{playlist.name}</span><span className="a">{playlist.tracks.length}{" "}{tx("songs")}</span></button>)}</div>
             </div>}
             <div className="sur-section">
-              <div className="sur-section-title"><h2>Start listening</h2></div>
+              <div className="sur-section-title"><h2>{tx("Start listening")}</h2></div>
               <div className="sur-sources">
                 {[
                   { icon: FolderPlus, name: "My music", music: "Whatever you own", keep: "Yours to keep", go: importLocal },
-                  { icon: RadioTower, name: "Tamil Radio", music: "Current hits, live", keep: "Listen only", go: () => setView("radio") },
-                ].map((s) => (
+                  { icon: RadioTower, name: "Tamil Radio", music: "Current hits, live", keep: "Listen only", go: () => setView("radio") }].
+                  map((s) =>
                   <button className="sur-source" key={s.name} onClick={s.go}>
                     <s.icon size={18} />
                     <p className="t">{s.name}</p>
                     <p className="a">{s.music}</p>
                     <span className="sur-badge">{s.keep}</span>
                   </button>
-                ))}
+                  )}
               </div>
-              <p className="sur-note">
-                Add your song files once and listen from your device library. Radio stations stream live;
-                the music and any advertisements come from the station.
-              </p>
+              <p className="sur-note">{tx("Add your song files once and listen from your device library. Radio stations stream live; the music and any advertisements come from the station.")}
+
+
+                </p>
             </div>
-            {!isEmpty && (
+            {!isEmpty &&
               <>
-                <SectionRow title="Albums" items={library.albums.slice(0, 12)} onOpen={(c) => openCollection("album", c.name)} />
-                <SectionRow title="Music Directors" items={library.directors.slice(0, 12)} round onOpen={(c) => openCollection("director", c.name)} />
-                <SectionRow title="Genres" items={library.genres.slice(0, 12)} onOpen={(c) => openCollection("genre", c.name)} />
+                <SectionRow title={tx("Albums")} items={library.albums.slice(0, 12)} onOpen={(c) => openCollection("album", c.name)} />
+                <SectionRow title={tx("Music Directors")} items={library.directors.slice(0, 12)} round onOpen={(c) => openCollection("director", c.name)} />
+                <SectionRow title={tx("Genres")} items={library.genres.slice(0, 12)} onOpen={(c) => openCollection("genre", c.name)} />
               </>
-            )}
+              }
           </>
-        )}
+            }
 
         {["albums", "directors", "actors", "genres"].includes(view) && (
-          activeCollection ? (
+            activeCollection ?
             <>
               <button className="sur-back" onClick={() => setSelected(null)}>
-                <ArrowLeft size={14} /> Back
+                <ArrowLeft size={14} />{" "}{tx("Back")}
               </button>
               <div className="sur-collection-head">
                 <div className="sur-collection-art">
@@ -1674,105 +1688,105 @@ export default function SurMusicPlayer() {
                     src={activeCollection.cover}
                     seed={activeCollection.name}
                     size={34}
-                    lookup={selected.kind === "album"
-                      ? { album: activeCollection.name, artist: activeCollection.subtitle }
-                      : null}
-                  />
+                    lookup={selected.kind === "album" ?
+                    { album: activeCollection.name, artist: activeCollection.subtitle } :
+                    null} />
+
                 </div>
                 <div>
                   <h1 className="sur-heading sur-display">{activeCollection.name}</h1>
-                  <p className="sur-subtext">{activeCollection.subtitle} · {activeCollection.count} songs</p>
+                  <p className="sur-subtext">{activeCollection.subtitle} · {activeCollection.count}{" "}{tx("songs")}</p>
                 </div>
               </div>
-              {activeCollection.tracks.length === 0 ? (
-                <>
-                  <p className="sur-empty" style={{ padding: "6px 0" }}>
-                    Nothing by {activeCollection.name} in your library yet.
-                  </p>
+              {activeCollection.tracks.length === 0 ?
+              <>
+                  <p className="sur-empty" style={{ padding: "6px 0" }}>{tx("Nothing by")}{" "}
+                  {activeCollection.name}{" "}{tx("in your library yet.")}
+                </p>
                   <div className="sur-actions">
                     <button
-                      className="sur-btn"
-                      onClick={() => {
-                        setDiscoverQuery(activeCollection.name);
-                        setView("discover");
-                        runDiscover(activeCollection.name, "all", freeOnly);
-                      }}
-                    >
-                      <Globe size={16} /> Look in Discover
-                    </button>
+                    className="sur-btn"
+                    onClick={() => {
+                      setDiscoverQuery(activeCollection.name);
+                      setView("discover");
+                      runDiscover(activeCollection.name, "all", freeOnly);
+                    }}>
+
+                      <Globe size={16} />{" "}{tx("Look in Discover")}
+                  </button>
                   </div>
-                </>
-              ) : (
-                <>
+                </> :
+
+              <>
                   <div className="sur-actions">
                     <button className="sur-btn primary" onClick={() => playFrom(activeCollection.tracks, 0)}>
-                      <Play size={16} /> Play all
-                    </button>
+                      <Play size={16} />{" "}{tx("Play all")}
+                  </button>
                     <button
-                      className="sur-btn"
-                      onClick={() => {
-                        setShuffle(true);
-                        playFrom(activeCollection.tracks, Math.floor(Math.random() * activeCollection.tracks.length));
-                      }}
-                    >
-                      <Shuffle size={16} /> Shuffle
-                    </button>
+                    className="sur-btn"
+                    onClick={() => {
+                      setShuffle(true);
+                      playFrom(activeCollection.tracks, Math.floor(Math.random() * activeCollection.tracks.length));
+                    }}>
+
+                      <Shuffle size={16} />{" "}{tx("Shuffle")}
+                  </button>
                   </div>
                   <TrackList
-                    tracks={activeCollection.tracks}
-                    onPlay={(idx) => playFrom(activeCollection.tracks, idx)}
-                    currentId={current?.id}
-                    isPlaying={isPlaying}
-                    liked={liked}
-                    onToggleLike={toggleLike}
-                    onAdd={setAddingTrack}
-                  />
+                  tracks={activeCollection.tracks}
+                  onPlay={(idx) => playFrom(activeCollection.tracks, idx)}
+                  currentId={current?.id}
+                  isPlaying={isPlaying}
+                  liked={liked}
+                  onToggleLike={toggleLike}
+                  onAdd={setAddingTrack} />
+
                 </>
-              )}
-            </>
-          ) : (
+              }
+            </> :
+
             <>
               <h1 className="sur-heading sur-display">
-                {view === "albums" ? "Albums"
-                  : view === "directors" ? "Music Directors"
-                  : view === "actors" ? "Actors" : "Genres"}
+                {tx(view === "albums" ? "Albums" :
+                view === "directors" ? "Music Directors" :
+                view === "actors" ? "Actors" : "Genres")}
               </h1>
               <p className="sur-subtext">
-                {view === "directors" || view === "actors"
-                  ? `${library[view].length} in your library`
-                  : `${collectionsFor[view].length} in your library`}
+                {tx(view === "directors" || view === "actors" ?
+                `${library[view].length} in your library` :
+                `${collectionsFor[view].length} in your library`)}
               </p>
-              {isEmpty && view !== "directors" && view !== "actors" ? (
-                <p className="sur-empty">Nothing here yet — add your music folder from Home.</p>
-              ) : (
-                <CollectionGrid
-                  items={collectionsFor[view]}
-                  round={view === "directors" || view === "actors"}
-                  icon={view === "albums" ? Disc3 : view === "genres" ? Tags : UserRound}
-                  onOpen={(c) => openCollection(c.kind, c.name)}
-                />
-              )}
-            </>
-          )
-        )}
+              {isEmpty && view !== "directors" && view !== "actors" ?
+              <p className="sur-empty">{tx("Nothing here yet — add your music folder from Home.")}</p> :
 
-        {view === "search" && (
-          <>
-            <h1 className="sur-heading sur-display">Search</h1>
-            {query.trim() === "" && (
-              <p className="sur-empty">Find a station, a song or an artist. Explore the online catalogue for more music.</p>
-            )}
-            <button className="sur-btn" onClick={() => setView("online")}><Globe size={16} /> Search online songs</button>
-            {searchedStations.length > 0 && <section className="rg-radio-section" aria-label="Station search results">
-              <h2>Radio stations</h2><StationGrid stations={searchedStations} {...stationProps} />
+              <CollectionGrid
+                items={collectionsFor[view]}
+                round={view === "directors" || view === "actors"}
+                icon={view === "albums" ? Disc3 : view === "genres" ? Tags : UserRound}
+                onOpen={(c) => openCollection(c.kind, c.name)} />
+
+              }
+            </>)
+
+            }
+
+        {view === "search" &&
+            <>
+            <h1 className="sur-heading sur-display">{tx("Search")}</h1>
+            {query.trim() === "" &&
+              <p className="sur-empty">{tx("Find a station, a song or an artist. Explore the online catalogue for more music.")}</p>
+              }
+            <button className="sur-btn" onClick={() => setView("online")}><Globe size={16} />{" "}{tx("Search online songs")}</button>
+            {searchedStations.length > 0 && <section className="rg-radio-section" aria-label={tx("Station search results")}>
+              <h2>{tx("Radio stations")}</h2><StationGrid stations={searchedStations} {...stationProps} />
             </section>}
-            {query.trim() !== "" && searchResults.total === 0 && !searchedStations.length && (
-              <p className="sur-empty">No results for “{query}”.</p>
-            )}
+            {query.trim() !== "" && searchResults.total === 0 && !searchedStations.length &&
+              <p className="sur-empty">{tx("No results for “")}{query}”.</p>
+              }
 
-            {searchResults.tracks.length > 0 && (
+            {searchResults.tracks.length > 0 &&
               <>
-                <p className="sur-chips-label">Songs in your library ({searchResults.tracks.length})</p>
+                <p className="sur-chips-label">{tx("Songs in your library (")}{searchResults.tracks.length})</p>
                 <TrackList
                   tracks={searchResults.tracks}
                   onPlay={(idx) => playFrom(searchResults.tracks, idx)}
@@ -1780,235 +1794,235 @@ export default function SurMusicPlayer() {
                   isPlaying={isPlaying}
                   liked={liked}
                   onToggleLike={toggleLike}
-                  onAdd={setAddingTrack}
-                />
+                  onAdd={setAddingTrack} />
+
               </>
-            )}
+              }
 
             {[["Music Directors", searchResults.directors, "director"],
               ["Actors", searchResults.actors, "actor"]].map(([label, names, kind]) =>
-              names.length > 0 ? (
-                <React.Fragment key={kind}>
-                  <p className="sur-chips-label">{label} ({names.length})</p>
+              names.length > 0 ?
+              <React.Fragment key={kind}>
+                  <p className="sur-chips-label">{tx(label)} ({names.length})</p>
                   <div className="sur-chips" style={{ marginBottom: 20 }}>
-                    {names.map((name) => (
-                      <button key={name} className="sur-chip" onClick={() => openCollection(kind, name)}>
+                    {names.map((name) =>
+                  <button key={name} className="sur-chip" onClick={() => openCollection(kind, name)}>
                         {name}
                       </button>
-                    ))}
+                  )}
                   </div>
-                </React.Fragment>
-              ) : null
-            )}
+                </React.Fragment> :
+              null
+              )}
           </>
-        )}
+            }
 
-        {view === "discover" && (
-          <>
-            <h1 className="sur-heading sur-display">Discover</h1>
-            <p className="sur-subtext">Free Tamil audio hosted publicly on the Internet Archive.</p>
+        {view === "discover" &&
+            <>
+            <h1 className="sur-heading sur-display">{tx("Discover")}</h1>
+            <p className="sur-subtext">{tx("Free Tamil audio hosted publicly on the Internet Archive.")}</p>
             <div className="sur-actions">
               <div className="sur-searchwrap">
                 <Search size={15} />
                 <input
-                  placeholder="Try a singer, film, or music director"
-                  value={discoverQuery}
-                  onChange={(e) => setDiscoverQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && runDiscover(discoverQuery, discoverCategory, freeOnly)}
-                />
+                    placeholder={tx("Try a singer, film, or music director")}
+                    value={discoverQuery}
+                    onChange={(e) => setDiscoverQuery(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && runDiscover(discoverQuery, discoverCategory, freeOnly)} />
+
               </div>
               <button className="sur-btn" onClick={() => runDiscover(discoverQuery, discoverCategory, freeOnly)} disabled={discoverBusy}>
-                {discoverBusy ? <Loader2 size={16} className="sur-spin-icon" /> : <Search size={16} />} Search
-              </button>
+                {discoverBusy ? <Loader2 size={16} className="sur-spin-icon" /> : <Search size={16} />}{" "}{tx("Search")}
+                </button>
               <button
-                className={`sur-btn ${freeOnly ? "primary" : "warn"}`}
-                onClick={() => setFreeOnly((v) => !v)}
-                title="Only items carrying an explicit Creative Commons or public-domain licence"
-              >
+                  className={`sur-btn ${freeOnly ? "primary" : "warn"}`}
+                  onClick={() => setFreeOnly((v) => !v)}
+                  title={tx("Only items carrying an explicit Creative Commons or public-domain licence")}>
+
                 {freeOnly ? <ShieldCheck size={16} /> : <ShieldAlert size={16} />}
-                {freeOnly ? "Free-licensed only" : "Unverified uploads"}
+                {tx(freeOnly ? "Free-licensed only" : "Unverified uploads")}
               </button>
             </div>
             <div className="sur-chips">
-              {CATEGORIES.map((c) => (
+              {CATEGORIES.map((c) =>
                 <button
                   key={c.id}
                   className={`sur-chip ${discoverCategory === c.id ? "active" : ""}`}
-                  onClick={() => setDiscoverCategory(c.id)}
-                >
-                  {c.label}
+                  onClick={() => setDiscoverCategory(c.id)}>
+
+                  {tx(c.label)}
                 </button>
-              ))}
+                )}
             </div>
-            <p className="sur-chips-label">Search by actor</p>
+            <p className="sur-chips-label">{tx("Search by actor")}</p>
             <div className="sur-chips">
-              {ACTOR_NAMES.map((name) => (
+              {ACTOR_NAMES.map((name) =>
                 <button
                   key={name}
                   className={`sur-chip ${discoverQuery === name ? "active" : ""}`}
-                  onClick={() => { setDiscoverQuery(name); runDiscover(name, discoverCategory, freeOnly); }}
-                >
+                  onClick={() => {setDiscoverQuery(name);runDiscover(name, discoverCategory, freeOnly);}}>
+
                   {name}
                 </button>
-              ))}
+                )}
             </div>
-            <p className="sur-chips-label">By era</p>
+            <p className="sur-chips-label">{tx("By era")}</p>
             <div className="sur-chips">
-              {["1980s", "1990s", "2000s", "2010s"].map((era) => (
+              {["1980s", "1990s", "2000s", "2010s"].map((era) =>
                 <button
                   key={era}
                   className={`sur-chip ${discoverQuery === era ? "active" : ""}`}
-                  onClick={() => { setDiscoverQuery(era); runDiscover(era, discoverCategory, freeOnly); }}
-                >
+                  onClick={() => {setDiscoverQuery(era);runDiscover(era, discoverCategory, freeOnly);}}>
+
                   {era}
                 </button>
-              ))}
+                )}
             </div>
             <p className={`sur-note ${freeOnly ? "" : "sur-warn"}`}>
-              {freeOnly
-                ? "Showing only uploads with an explicit Creative Commons or public-domain licence — safe to keep and share. Commercial film music is licensed, so film albums, BGM and OST are almost empty here."
-                : "Warning: these are unverified user uploads. Most commercial Tamil film music on archive.org was posted without permission — playing or sharing it carries the copyright risk you asked to avoid. Switch back to “Free-licensed only”."}
+              {tx(freeOnly ?
+                "Showing only uploads with an explicit Creative Commons or public-domain licence — safe to keep and share. Commercial film music is licensed, so film albums, BGM and OST are almost empty here." :
+                "Warning: these are unverified user uploads. Most commercial Tamil film music on archive.org was posted without permission — playing or sharing it carries the copyright risk you asked to avoid. Switch back to “Free-licensed only”.")}
             </p>
-            {discoverBusy && !discoverResults.length && <p className="sur-progress">Searching…</p>}
-            {!discoverBusy && !discoverResults.length && hiddenByLicence > 0 && (
+            {discoverBusy && !discoverResults.length && <p className="sur-progress">{tx("Searching…")}</p>}
+            {!discoverBusy && !discoverResults.length && hiddenByLicence > 0 &&
               <div className="sur-empty">
-                <p>
-                  Nothing free-licensed matches, but <strong>{hiddenByLicence}</strong>{" "}
-                  unverified upload{hiddenByLicence === 1 ? "" : "s"} do.
+                <p>{tx("Nothing free-licensed matches, but")}{" "}
+                  <strong>{hiddenByLicence}</strong>{" "}{tx("unverified upload")}
+                  {tx(hiddenByLicence === 1 ? "" : "s")}{" "}{tx("do.")}
                 </p>
-                <p className="sur-note" style={{ margin: "8px 0 0" }}>
-                  Those are commercial recordings posted without a licence — the copyright risk
-                  you asked to avoid.
+                <p className="sur-note" style={{ margin: "8px 0 0" }}>{tx("Those are commercial recordings posted without a licence — the copyright risk you asked to avoid.")}
+
+
                 </p>
                 <button className="sur-btn warn" style={{ marginTop: 12 }} onClick={() => setFreeOnly(false)}>
-                  <ShieldAlert size={16} /> Show them anyway
+                  <ShieldAlert size={16} />{" "}{tx("Show them anyway")}
                 </button>
               </div>
-            )}
-            {!discoverBusy && !discoverResults.length && hiddenByLicence === 0 && (
-              <p className="sur-empty">No results — try another category or search.</p>
-            )}
+              }
+            {!discoverBusy && !discoverResults.length && hiddenByLicence === 0 &&
+              <p className="sur-empty">{tx("No results — try another category or search.")}</p>
+              }
             <CollectionGrid
-              items={discoverResults.map((r) => ({ ...r, subtitle: r.licence || r.creator || r.genre }))}
-              icon={Disc3}
-              onOpen={openArchiveItem}
-            />
+                items={discoverResults.map((r) => ({ ...r, subtitle: r.licence || r.creator || r.genre }))}
+                icon={Disc3}
+                onOpen={openArchiveItem} />
+
           </>
-        )}
+            }
 
         {view === "radio" && <RadioHome stations={visibleStations} favorites={favoriteStations} recent={recentStations}
-          hero={heroStation} {...stationProps} query={radioQuery} onQuery={setRadioQuery}
-          category={radioCategory} onCategory={setRadioCategory} sort={radioSort} onSort={setRadioSort}
-          busy={radioBusy} message={radioMessage} onRefresh={() => runRadio("")} onOnline={() => setView("online")} />}
+            hero={heroStation} {...stationProps} query={radioQuery} onQuery={setRadioQuery}
+            category={radioCategory} onCategory={setRadioCategory} sort={radioSort} onSort={setRadioSort}
+            busy={radioBusy} message={radioMessage} onRefresh={() => runRadio("")} onOnline={() => setView("online")} />}
 
         {view === "online" && <OnlineMusic initialQuery={query} current={current} isPlaying={isPlaying} onPause={() => setIsPlaying(false)}
-          onRadio={openRadioFor}
-          onPlay={(songs, index) => { addTracks(songs); playFrom(songs, index); }} />}
+            onRadio={openRadioFor}
+            onPlay={(songs, index) => {addTracks(songs);playFrom(songs, index);}} />}
 
-        {view === "server" && (
-          <>
-            <h1 className="sur-heading sur-display">My Server</h1>
-            <p className="sur-subtext">
-              Your own library, streamed from your own machine — no ads, no licence filter, every device.
-            </p>
+        {view === "server" &&
+            <>
+            <h1 className="sur-heading sur-display">{tx("My Server")}</h1>
+            <p className="sur-subtext">{tx("Your own library, streamed from your own machine — no ads, no licence filter, every device.")}
 
-            {!server ? (
+              </p>
+
+            {!server ?
               <>
                 <div className="sur-actions" style={{ flexWrap: "wrap" }}>
                   <div className="sur-searchwrap">
                     <Server size={15} />
                     <input
-                      placeholder="https://music.example.com"
+                      placeholder={tx("https://music.example.com")}
                       value={serverForm.url}
-                      onChange={(e) => setServerForm({ ...serverForm, url: e.target.value })}
-                    />
+                      onChange={(e) => setServerForm({ ...serverForm, url: e.target.value })} />
+
                   </div>
                   <div className="sur-searchwrap">
                     <UserRound size={15} />
                     <input
-                      placeholder="Username"
+                      placeholder={tx("Username")}
                       autoComplete="username"
                       value={serverForm.user}
-                      onChange={(e) => setServerForm({ ...serverForm, user: e.target.value })}
-                    />
+                      onChange={(e) => setServerForm({ ...serverForm, user: e.target.value })} />
+
                   </div>
                   <div className="sur-searchwrap">
                     <KeyRound size={15} />
                     <input
                       type="password"
-                      placeholder="Password"
+                      placeholder={tx("Password")}
                       autoComplete="current-password"
                       value={serverForm.password}
                       onChange={(e) => setServerForm({ ...serverForm, password: e.target.value })}
-                      onKeyDown={(e) => e.key === "Enter" && connectServer()}
-                    />
+                      onKeyDown={(e) => e.key === "Enter" && connectServer()} />
+
                   </div>
                   <button
                     className="sur-btn primary"
                     disabled={serverBusy || !serverForm.url.trim() || !serverForm.user.trim()}
-                    onClick={connectServer}
-                  >
-                    {serverBusy ? <Loader2 size={16} className="sur-spin-icon" /> : <ShieldCheck size={16} />} Connect
+                    onClick={connectServer}>
+
+                    {serverBusy ? <Loader2 size={16} className="sur-spin-icon" /> : <ShieldCheck size={16} />}{" "}{tx("Connect")}
                   </button>
                 </div>
-                <p className="sur-note">
-                  Works with any Subsonic-compatible server — <strong>Navidrome</strong>, Airsonic,
-                  Gonic, or Jellyfin with its Subsonic plugin. Point it at a folder of music you
-                  own and it becomes your private, ad-free catalogue.
+                <p className="sur-note">{tx("Works with any Subsonic-compatible server —")}{" "}
+                  <strong>{tx("Navidrome")}</strong>{tx(", Airsonic, Gonic, or Jellyfin with its Subsonic plugin. Point it at a folder of music you own and it becomes your private, ad-free catalogue.")}
+
+
                 </p>
-                <p className="sur-note">
-                  Your password is hashed with a random salt before anything is stored, so only the
-                  salted token is kept on this device — never the password itself.
+                <p className="sur-note">{tx("Your password is hashed with a random salt before anything is stored, so only the salted token is kept on this device — never the password itself.")}
+
+
                 </p>
-              </>
-            ) : (
+              </> :
+
               <>
                 <div className="sur-actions">
                   <div className="sur-searchwrap">
                     <Search size={15} />
                     <input
-                      placeholder="Search your library"
+                      placeholder={tx("Search your library")}
                       value={serverQuery}
                       onChange={(e) => setServerQuery(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && runServer(server, serverQuery)}
-                    />
+                      onKeyDown={(e) => e.key === "Enter" && runServer(server, serverQuery)} />
+
                   </div>
                   <button className="sur-btn" onClick={() => runServer(server, serverQuery)} disabled={serverBusy}>
-                    {serverBusy ? <Loader2 size={16} className="sur-spin-icon" /> : <Search size={16} />} Search
+                    {serverBusy ? <Loader2 size={16} className="sur-spin-icon" /> : <Search size={16} />}{" "}{tx("Search")}
                   </button>
                   <button className="sur-btn" onClick={disconnectServer}>
-                    <LogOut size={16} /> Sign out
+                    <LogOut size={16} />{" "}{tx("Sign out")}
                   </button>
                 </div>
-                <p className="sur-note">
-                  Connected to <strong>{server.url}</strong> as {server.user}.
+                <p className="sur-note">{tx("Connected to")}{" "}
+                  <strong>{server.url}</strong>{" "}{tx("as")}{" "}{server.user}.
                 </p>
-                {serverBusy && !serverAlbums.length && <p className="sur-progress">Loading albums…</p>}
-                {!serverBusy && !serverAlbums.length && (
-                  <p className="sur-empty">No albums found on the server.</p>
-                )}
+                {serverBusy && !serverAlbums.length && <p className="sur-progress">{tx("Loading albums…")}</p>}
+                {!serverBusy && !serverAlbums.length &&
+                <p className="sur-empty">{tx("No albums found on the server.")}</p>
+                }
                 <CollectionGrid items={serverAlbums} icon={Disc3} onOpen={openServerAlbum} />
               </>
-            )}
+              }
           </>
-        )}
+            }
 
-        {view === "podcasts" && (
-          <>
-            {openShow ? (
+        {view === "podcasts" &&
+            <>
+            {openShow ?
               <>
                 <button className="sur-btn" onClick={() => setOpenShow(null)}>
-                  <ArrowLeft size={16} /> Podcasts
+                  <ArrowLeft size={16} />{" "}{tx("Podcasts")}
                 </button>
                 <h1 className="sur-heading sur-display" style={{ marginTop: 16 }}>{openShow.title}</h1>
-                <p className="sur-subtext">{openShow.episodes.length} episodes</p>
+                <p className="sur-subtext">{openShow.episodes.length}{" "}{tx("episodes")}</p>
                 <div className="sur-actions">
                   <button className="sur-btn primary" onClick={() => playFrom(openShow.episodes, 0)} disabled={!openShow.episodes.length}>
-                    <Play size={16} /> Play latest
+                    <Play size={16} />{" "}{tx("Play latest")}
                   </button>
                   <button className="sur-btn" onClick={() => togglePodcastSub(openShow)}>
                     {isSubscribed(podcastSubs, openShow.feed) ? <Trash2 size={16} /> : <Plus size={16} />}
-                    {isSubscribed(podcastSubs, openShow.feed) ? " Unfollow" : " Follow"}
+                    {tx(isSubscribed(podcastSubs, openShow.feed) ? " Unfollow" : " Follow")}
                   </button>
                 </div>
                 <TrackList
@@ -2018,69 +2032,69 @@ export default function SurMusicPlayer() {
                   isPlaying={isPlaying}
                   liked={liked}
                   onToggleLike={toggleLike}
-                  onAdd={setAddingTrack}
-                />
-              </>
-            ) : (
+                  onAdd={setAddingTrack} />
+
+              </> :
+
               <>
-                <h1 className="sur-heading sur-display">Podcasts</h1>
-                <p className="sur-subtext">Open RSS feeds — no account, no platform ads.</p>
+                <h1 className="sur-heading sur-display">{tx("Podcasts")}</h1>
+                <p className="sur-subtext">{tx("Open RSS feeds — no account, no platform ads.")}</p>
                 <div className="sur-actions">
                   <div className="sur-searchwrap">
                     <Rss size={15} />
                     <input
-                      placeholder="Paste a podcast RSS feed URL, or search by name"
+                      placeholder={tx("Paste a podcast RSS feed URL, or search by name")}
                       value={podcastQuery}
                       onChange={(e) => setPodcastQuery(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && runPodcastSearch(podcastQuery)}
-                    />
+                      onKeyDown={(e) => e.key === "Enter" && runPodcastSearch(podcastQuery)} />
+
                   </div>
                   <button className="sur-btn" onClick={() => runPodcastSearch(podcastQuery)} disabled={podcastBusy}>
-                    {podcastBusy ? <Loader2 size={16} className="sur-spin-icon" /> : <Search size={16} />} Open
+                    {podcastBusy ? <Loader2 size={16} className="sur-spin-icon" /> : <Search size={16} />}{" "}{tx("Open")}
                   </button>
                 </div>
-                <p className="sur-note">
-                  Podcasts publish an open RSS feed so any app can read it — there is no licence to
-                  buy and no ad to skip. Search by name, or paste a feed URL directly if you have one.
+                <p className="sur-note">{tx("Podcasts publish an open RSS feed so any app can read it — there is no licence to buy and no ad to skip. Search by name, or paste a feed URL directly if you have one.")}
+
+
                 </p>
 
-                {podcastSubs.length > 0 && (
-                  <SectionRow
-                    title="Following"
-                    items={podcastSubs.map((s) => ({ ...s, kind: "podcast", name: s.title, cover: s.image, subtitle: "Followed" }))}
-                    onOpen={openPodcast}
-                  />
-                )}
+                {podcastSubs.length > 0 &&
+                <SectionRow
+                  title={tx("Following")}
+                  items={podcastSubs.map((s) => ({ ...s, kind: "podcast", name: s.title, cover: s.image, subtitle: "Followed" }))}
+                  onOpen={openPodcast} />
 
-                {podcastResults.length > 0 && (
-                  <SectionRow
-                    title="Search results"
-                    items={podcastResults.map((s) => ({ ...s, kind: "podcast", name: s.title, cover: s.image, subtitle: s.note }))}
-                    onOpen={openPodcast}
-                  />
-                )}
+                }
+
+                {podcastResults.length > 0 &&
+                <SectionRow
+                  title={tx("Search results")}
+                  items={podcastResults.map((s) => ({ ...s, kind: "podcast", name: s.title, cover: s.image, subtitle: s.note }))}
+                  onOpen={openPodcast} />
+
+                }
 
                 <SectionRow
-                  title="Tamil podcasts to start with"
+                  title={tx("Tamil podcasts to start with")}
                   items={CURATED_PODCASTS.map((s) => ({ ...s, kind: "podcast", name: s.title, cover: null, subtitle: s.note }))}
-                  onOpen={openPodcast}
-                />
-              </>
-            )}
-          </>
-        )}
+                  onOpen={openPodcast} />
 
-        {view === "queue" && (
-          <>
-            <h1 className="sur-heading sur-display">Up Next</h1>
+              </>
+              }
+          </>
+            }
+
+        {view === "queue" &&
+            <>
+            <h1 className="sur-heading sur-display">{tx("Up Next")}</h1>
             {queue.length > 0 && <div className="sur-actions">
-              <button className="sur-btn" onClick={saveQueuePlaylist}><ListMusic size={16} /> Save as playlist</button>
-              <button className="sur-btn" onClick={clearQueue}><Trash2 size={16} /> Clear queue</button>
+              <button className="sur-btn" onClick={saveQueuePlaylist}><ListMusic size={16} />{" "}{tx("Save as playlist")}</button>
+              <button className="sur-btn" onClick={clearQueue}><Trash2 size={16} />{" "}{tx("Clear queue")}</button>
             </div>}
             <p className="sur-subtext">
-              {queue.length ? `${queue.length} in queue${shuffle ? " · shuffling" : ""}` : "Nothing queued."}
+              {tx(queue.length ? `${queue.length} in queue${shuffle ? " · shuffling" : ""}` : "Nothing queued.")}
             </p>
-            {queue.length > 0 && (
+            {queue.length > 0 &&
               <TrackList
                 tracks={displayQueue}
                 onMove={moveQueue}
@@ -2090,52 +2104,52 @@ export default function SurMusicPlayer() {
                 liked={liked}
                 onToggleLike={toggleLike}
                 onAdd={setAddingTrack}
-                onRemove={removeFromQueue}
-              />
-            )}
+                onRemove={removeFromQueue} />
+
+              }
           </>
-        )}
+            }
 
         {view === "playlists" && (
-          activePlaylist ? (
+            activePlaylist ?
             <>
               <button className="sur-back" onClick={() => setActivePlaylist(null)}>
-                <ArrowLeft size={14} /> Playlists
+                <ArrowLeft size={14} />{" "}{tx("Playlists")}
               </button>
               <h1 className="sur-heading sur-display">{activePlaylist.name}</h1>
-              <p className="sur-subtext">{activePlaylist.tracks.length} songs</p>
+              <p className="sur-subtext">{activePlaylist.tracks.length}{" "}{tx("songs")}</p>
               <div className="sur-actions">
                 <button className="sur-btn" onClick={() => sharePlaylist(activePlaylist)}>
-                  <Share2 size={16} /> Share as file
+                  <Share2 size={16} />{" "}{tx("Share as file")}
                 </button>
               </div>
-              {activePlaylist.tracks.length === 0 ? (
-                <p className="sur-empty">Empty — use the + on any song to add it here.</p>
-              ) : (
-                <TrackList
-                  tracks={playlistTracks}
-                  onPlay={(idx) => playFrom(playlistTracks, idx)}
-                  currentId={current?.id}
-                  isPlaying={isPlaying}
-                  liked={liked}
-                  onToggleLike={toggleLike}
-                  onRemove={(idx) => {
-                    const updated = removeFromPlaylist(playlists, activePlaylist.id, activePlaylist.tracks[idx].id);
-                    setPlaylists(updated);
-                    setActivePlaylist(updated.find((p) => p.id === activePlaylist.id));
-                  }}
-                />
-              )}
-            </>
-          ) : (
+              {activePlaylist.tracks.length === 0 ?
+              <p className="sur-empty">{tx("Empty — use the + on any song to add it here.")}</p> :
+
+              <TrackList
+                tracks={playlistTracks}
+                onPlay={(idx) => playFrom(playlistTracks, idx)}
+                currentId={current?.id}
+                isPlaying={isPlaying}
+                liked={liked}
+                onToggleLike={toggleLike}
+                onRemove={(idx) => {
+                  const updated = removeFromPlaylist(playlists, activePlaylist.id, activePlaylist.tracks[idx].id);
+                  setPlaylists(updated);
+                  setActivePlaylist(updated.find((p) => p.id === activePlaylist.id));
+                }} />
+
+              }
+            </> :
+
             <>
-              <h1 className="sur-heading sur-display">Playlists</h1>
-              <p className="sur-subtext">Saved on this device.</p>
+              <h1 className="sur-heading sur-display">{tx("Playlists")}</h1>
+              <p className="sur-subtext">{tx("Saved on this device.")}</p>
               <div className="sur-actions">
                 <div className="sur-searchwrap">
                   <ListMusic size={15} />
                   <input
-                    placeholder="New playlist name"
+                    placeholder={tx("New playlist name")}
                     value={newPlaylistName}
                     onChange={(e) => setNewPlaylistName(e.target.value)}
                     onKeyDown={(e) => {
@@ -2143,109 +2157,108 @@ export default function SurMusicPlayer() {
                         setPlaylists(createPlaylist(playlists, newPlaylistName));
                         setNewPlaylistName("");
                       }
-                    }}
-                  />
+                    }} />
+
                 </div>
                 <button
                   className="sur-btn primary"
                   disabled={!newPlaylistName.trim()}
-                  onClick={() => { setPlaylists(createPlaylist(playlists, newPlaylistName)); setNewPlaylistName(""); }}
-                >
-                  <Plus size={16} /> Create
+                  onClick={() => {setPlaylists(createPlaylist(playlists, newPlaylistName));setNewPlaylistName("");}}>
+
+                  <Plus size={16} />{" "}{tx("Create")}
                 </button>
                 <button className="sur-btn" onClick={importPlaylist}>
-                  <Download size={16} /> Import shared playlist
+                  <Download size={16} />{" "}{tx("Import shared playlist")}
                 </button>
               </div>
-              <p className="sur-note">
-                Playlists live on this device only. “Share as file” exports the streamable tracks
-                so a friend can import them — your own files stay out, since only you have those.
+              <p className="sur-note">{tx("Playlists live on this device only. “Share as file” exports the streamable tracks so a friend can import them — your own files stay out, since only you have those.")}
+
+
               </p>
-              {playlists.length === 0 && <p className="sur-empty">No playlists yet.</p>}
+              {playlists.length === 0 && <p className="sur-empty">{tx("No playlists yet.")}</p>}
               <div className="sur-list">
-                {playlists.map((p) => (
-                  <div key={p.id} className="sur-row-item" onClick={() => setActivePlaylist(p)}>
+                {playlists.map((p) =>
+                <div key={p.id} className="sur-row-item" onClick={() => setActivePlaylist(p)}>
                     <div className="sur-idx"><ListMusic size={15} /></div>
                     <div className="sur-thumb"><Cover src={p.tracks[0]?.cover} seed={p.name} size={14} /></div>
                     <div className="sur-meta">
                       <p className="t">{p.name}</p>
-                      <p className="a">{p.tracks.length} songs</p>
+                      <p className="a">{p.tracks.length}{" "}{tx("songs")}</p>
                     </div>
                     <button
-                      className="sur-heart"
-                      title="Delete playlist"
-                      onClick={(e) => { e.stopPropagation(); setPlaylists(deletePlaylist(playlists, p.id)); }}
-                    >
+                    className="sur-heart"
+                    title={tx("Delete playlist")}
+                    onClick={(e) => {e.stopPropagation();setPlaylists(deletePlaylist(playlists, p.id));}}>
+
                       <Trash2 size={15} />
                     </button>
                     <span className="sur-dur" />
                   </div>
-                ))}
+                )}
               </div>
-            </>
-          )
-        )}
+            </>)
+
+            }
 
         {view === "liked" && <div className="rg-favorites-page">
-          <p className="rg-eyebrow">THE ONES YOU COME BACK TO</p>
-          <h1 className="sur-heading sur-display">Your favourites</h1>
-          <p className="sur-subtext">A familiar station. A song you love. All right here.</p>
-          <h2>Radio stations</h2>
-          {favoriteStations.length > 0 ? <StationGrid stations={favoriteStations} {...stationProps} /> :
-            <div className="rg-empty"><Heart size={30} /><p>Save a station with its heart button.<br />Your favourites will be waiting here.</p>
-              <button className="sur-btn primary" onClick={() => setView("radio")}>Find stations</button></div>}
-          {favoriteSongs.length > 0 && <><h2>Songs</h2>
+          <p className="rg-eyebrow">{tx("THE ONES YOU COME BACK TO")}</p>
+          <h1 className="sur-heading sur-display">{tx("Your favourites")}</h1>
+          <p className="sur-subtext">{tx("A familiar station. A song you love. All right here.")}</p>
+          {favoriteStations.length > 0 ? <FavoriteStations title={tx("Radio stations")} stations={favoriteStations} {...stationProps} /> :
+              <div className="rg-empty"><Heart size={30} /><p>{tx("Save a station with its heart button.")}<br />{tx("Your favourites will be waiting here.")}</p>
+              <button className="sur-btn primary" onClick={() => setView("radio")}>{tx("Find stations")}</button></div>}
+          {favoriteSongs.length > 0 && <><h2>{tx("Songs")}</h2>
             <div className="sur-actions"><button className="sur-btn primary" onClick={() => playPersonalMix(personalFavorites)} disabled={libraryLoading || !personalFavorites.length}>
-              <Play size={17} />Play my favourites</button>
-              <button className="sur-btn" onClick={() => setView("for-you")}>Song order &amp; keep playing</button></div><TrackList tracks={favoriteSongs}
-            onPlay={(idx) => playFrom(favoriteSongs, idx)} currentId={current?.id} isPlaying={isPlaying}
-            liked={liked} onToggleLike={toggleLike} onAdd={setAddingTrack} /></>}
+              <Play size={17} />{tx("Play my favourites")}</button>
+              <button className="sur-btn" onClick={() => setView("for-you")}>{tx("Song order & keep playing")}</button></div><TrackList tracks={favoriteSongs}
+                onPlay={(idx) => playFrom(favoriteSongs, idx)} currentId={current?.id} isPlaying={isPlaying}
+                liked={liked} onToggleLike={toggleLike} onAdd={setAddingTrack} /></>}
         </div>}
       </main>
 
-      {addingTrack && (
-        <div className="sur-sheet" onClick={() => setAddingTrack(null)}>
+      {addingTrack &&
+          <div className="sur-sheet" onClick={() => setAddingTrack(null)}>
           <div className="sur-sheet-inner" onClick={(e) => e.stopPropagation()}>
-            <h3>Add “{addingTrack.title}” to…</h3>
-            {playlists.length === 0 && <p className="sur-note">No playlists yet — create one first.</p>}
-            {playlists.map((p) => (
+            <h3>{tx("Add “")}{addingTrack.title}{tx("” to…")}</h3>
+            {playlists.length === 0 && <p className="sur-note">{tx("No playlists yet — create one first.")}</p>}
+            {playlists.map((p) =>
               <button
                 key={p.id}
                 className="sur-sheet-item"
-                onClick={() => { setPlaylists(addToPlaylist(playlists, p.id, addingTrack)); setAddingTrack(null); }}
-              >
+                onClick={() => {setPlaylists(addToPlaylist(playlists, p.id, addingTrack));setAddingTrack(null);}}>
+
                 <ListMusic size={15} /> {p.name} <span className="sur-dur">{p.tracks.length}</span>
               </button>
-            ))}
+              )}
             <button
-              className="sur-sheet-item"
-              onClick={() => {
-                const updated = createPlaylist(playlists, newPlaylistName.trim() || `Playlist ${playlists.length + 1}`);
-                setPlaylists(addToPlaylist(updated, updated[updated.length - 1].id, addingTrack));
-                setNewPlaylistName("");
-                setAddingTrack(null);
-              }}
-            >
-              <Plus size={15} /> New playlist
-            </button>
+                className="sur-sheet-item"
+                onClick={() => {
+                  const updated = createPlaylist(playlists, newPlaylistName.trim() || `Playlist ${playlists.length + 1}`);
+                  setPlaylists(addToPlaylist(updated, updated[updated.length - 1].id, addingTrack));
+                  setNewPlaylistName("");
+                  setAddingTrack(null);
+                }}>
+
+              <Plus size={15} />{" "}{tx("New playlist")}
+              </button>
           </div>
         </div>
-      )}
+          }
 
-      {nowOpen && current && (
-        <div className="sur-now" ref={nowDialog} role="dialog" aria-modal="true" aria-label={current.live ? "Radio now playing" : "Now playing"}
+      {nowOpen && current &&
+          <div className="sur-now" ref={nowDialog} role="dialog" aria-modal="true" aria-label={tx(current.live ? "Radio now playing" : "Now playing")}
           style={tint ? { "--np-h": Math.round(tint.h) } : undefined}>
           <div className="sur-now-top">
-            <button className="sur-ctrlbtn" onClick={() => setNowOpen(false)} title="Close">
+            <button className="sur-ctrlbtn" onClick={() => setNowOpen(false)} title={tx("Close")}>
               <ChevronDown size={22} />
             </button>
-            <span className="label">{current.live ? <RadioStatus playback={radioPlayback} /> : "Now playing"}</span>
+            <span className="label">{tx(current.live ? <RadioStatus playback={radioPlayback} /> : "Now playing")}</span>
             <button
-              className={`sur-heart ${liked.has(current.id) ? "liked" : ""}`}
-              aria-label={`${liked.has(current.id) ? "Remove from" : "Add to"} favourites`}
-              aria-pressed={liked.has(current.id)}
-              onClick={() => toggleLike(current.id)}
-            >
+                className={`sur-heart ${liked.has(current.id) ? "liked" : ""}`}
+                aria-label={tx(liked.has(current.id) ? "Remove from favourites" : "Add to favourites")}
+                aria-pressed={liked.has(current.id)}
+                onClick={() => toggleLike(current.id)}>
+
               <Heart size={19} fill={liked.has(current.id) ? "currentColor" : "none"} />
             </button>
           </div>
@@ -2253,53 +2266,54 @@ export default function SurMusicPlayer() {
           <div className="sur-now-body">
             <div className="sur-now-art">
               {current.live ? <StationArtwork key={current.id} station={current} large /> : <Cover
-                src={current.cover}
-                seed={current.album || current.title}
-                size={64}
-                lookup={{ album: current.album, artist: current.director }}
-              />}
+                  src={current.cover}
+                  seed={current.album || current.title}
+                  size={64}
+                  lookup={{ album: current.album, artist: current.director }} />
+                }
             </div>
 
             <div className="sur-now-side">
               <h2 className="sur-now-title sur-display">{current.title}</h2>
               <p className="sur-now-artist">{current.artist}</p>
-              {current.album && current.album !== current.title && (
+              {current.live && <RadioSongInfo song={radioSong} active={radioPlayback.phase === "live"} />}
+              {current.album && current.album !== current.title &&
                 <p className="sur-now-album">
-                  {current.live ? `Live radio · ${radioQuality(current)}` : current.album}
-                  {current.director && current.director !== "Unknown" ? ` · ${current.director}` : ""}
+                  {tx(current.live ? `Live radio · ${radioQuality(current)}` : current.album)}
+                  {tx(current.director && current.director !== "Unknown" ? ` · ${current.director}` : "")}
                 </p>
-              )}
+                }
 
               {current.live ? <div className="rg-now-tabs">
                 <button className={`sur-tab ${nowRadioTab === "stations" ? "active" : ""}`} aria-pressed={nowRadioTab === "stations"}
-                  onClick={() => setNowRadioTab("stations")}>Stations</button>
+                  onClick={() => setNowRadioTab("stations")}>{tx("Stations")}</button>
                 <button className={`sur-tab ${nowRadioTab === "favorites" ? "active" : ""}`} aria-pressed={nowRadioTab === "favorites"}
-                  onClick={() => setNowRadioTab("favorites")}>Favourites</button>
+                  onClick={() => setNowRadioTab("favorites")}>{tx("Favourites")}</button>
               </div> : <div className="sur-now-tabs">
-                <button className={`sur-tab ${nowTab === "lyrics" ? "active" : ""}`} onClick={() => setNowTab("lyrics")}>
-                  Lyrics
-                </button>
-                <button className={`sur-tab ${nowTab === "queue" ? "active" : ""}`} onClick={() => setNowTab("queue")}>
-                  Up Next{queue.length ? ` (${queue.length})` : ""}
+                <button className={`sur-tab ${nowTab === "lyrics" ? "active" : ""}`} onClick={() => setNowTab("lyrics")}>{tx("Lyrics")}
+
+                  </button>
+                <button className={`sur-tab ${nowTab === "queue" ? "active" : ""}`} onClick={() => setNowTab("queue")}>{tx("Up Next")}
+                    {tx(queue.length ? ` (${queue.length})` : "")}
                 </button>
               </div>}
 
-              {error && <PlaybackError message={error} unsupported={browserUnsupported} onCopyLink={copyAppLink}
-                live={current.live && playbackErrorId === current.id} onRetry={retryPlayback} onChooseStation={chooseAnotherStation} />}
-              {buffering && <p className="sur-progress" role="status">{radioStatus || "Buffering…"}</p>}
-              {notice && <p className="sur-notice" role="status">{notice}</p>}
+              {tx(error && <PlaybackError message={error} unsupported={browserUnsupported} onCopyLink={copyAppLink}
+                live={current.live && playbackErrorId === current.id} onRetry={retryPlayback} onChooseStation={chooseAnotherStation} />)}
+              {buffering && <p className="sur-progress" role="status">{tx(radioStatus || "Buffering…")}</p>}
+              {tx(notice && <p className="sur-notice" role="status">{notice}</p>)}
               {!current.live && current.source !== "podcast" && <details className="sur-track-menu rg-now-taste">
-                <summary><Settings2 size={15} />Personalise this song</summary><div className="sur-track-menu-items">
+                <summary><Settings2 size={15} />{tx("Personalise this song")}</summary><div className="sur-track-menu-items">
                   {[["more", "More like this"], ["less", "Less like this"], ["hidden", "Hide from my mix"]].map(([value, label]) =>
-                    <button key={value} aria-pressed={taste[current.id] === value} onClick={event => {
-                      updateTaste(current.id, taste[current.id] === value ? null : value); event.currentTarget.closest("details").open = false;
-                    }}>{label}</button>)}
+                    <button key={value} aria-pressed={taste[current.id] === value} onClick={(event) => {
+                      updateTaste(current.id, taste[current.id] === value ? null : value);event.currentTarget.closest("details").open = false;
+                    }}>{tx(label)}</button>)}
                 </div></details>}
               <div className="sur-now-panel">
                 {current.live ? <>
                   <StationList stations={nowRadioTab === "favorites" ? favoriteStations : radioChoices} {...stationProps} />
-                  {nowRadioTab === "favorites" && !favoriteStations.length && <p className="sur-note">Tap a station’s heart to save it here.</p>}
-                </> : nowTab === "lyrics" ? (
+                  {nowRadioTab === "favorites" && !favoriteStations.length && <p className="sur-note">{tx("Tap a station’s heart to save it here.")}</p>}
+                </> : nowTab === "lyrics" ?
                   <LyricsPanel
                     lyrics={lyrics}
                     busy={lyricsBusy}
@@ -2308,27 +2322,27 @@ export default function SurMusicPlayer() {
                     onSeek={(t) => {
                       if (audioRef.current) audioRef.current.currentTime = t;
                       setCurrentTime(t);
-                    }}
-                  />
-                ) : (
+                    }} /> :
+
+
                   <>
                   <div className="sur-actions">
-                    <button className="sur-btn" onClick={saveQueuePlaylist}>Save as playlist</button>
-                    <button className="sur-btn" onClick={() => { clearQueue(); setNowOpen(false); }}>Clear queue</button>
+                    <button className="sur-btn" onClick={saveQueuePlaylist}>{tx("Save as playlist")}</button>
+                    <button className="sur-btn" onClick={() => {clearQueue();setNowOpen(false);}}>{tx("Clear queue")}</button>
                   </div>
                   <TrackList
-                    tracks={displayQueue}
-                    onMove={moveQueue}
-                    onRemove={removeFromQueue}
-                    onPlay={(idx) => playFrom(displayQueue, idx)}
-                    currentId={current.id}
-                    isPlaying={isPlaying}
-                    liked={liked}
-                    onToggleLike={toggleLike}
-                    onAdd={setAddingTrack}
-                  />
+                      tracks={displayQueue}
+                      onMove={moveQueue}
+                      onRemove={removeFromQueue}
+                      onPlay={(idx) => playFrom(displayQueue, idx)}
+                      currentId={current.id}
+                      isPlaying={isPlaying}
+                      liked={liked}
+                      onToggleLike={toggleLike}
+                      onAdd={setAddingTrack} />
+
                   </>
-                )}
+                  }
               </div>
             </div>
           </div>
@@ -2338,119 +2352,119 @@ export default function SurMusicPlayer() {
             {current.live ? <p className={`rg-radio-status ${radioPlayback.phase === "live" ? "is-playing" : ""}`} role="status">
               <RadioStatus playback={radioPlayback} />
             </p> : <div className="sur-now-seek">
-              <span>{current.live ? "LIVE" : fmtTime(currentTime)}</span>
+              <span>{tx(current.live ? "LIVE" : fmtTime(currentTime))}</span>
               <input
-                type="range"
-                min={0}
-                max={duration || 0}
-                value={currentTime}
-                onChange={(e) => {
-                  const t = Number(e.target.value);
-                  setCurrentTime(t);
-                  if (audioRef.current) audioRef.current.currentTime = t;
-                }}
-                disabled={current.live}
-              />
+                  type="range"
+                  min={0}
+                  max={duration || 0}
+                  value={currentTime}
+                  onChange={(e) => {
+                    const t = Number(e.target.value);
+                    setCurrentTime(t);
+                    if (audioRef.current) audioRef.current.currentTime = t;
+                  }}
+                  disabled={current.live} />
+
               <span>{current.live ? "●" : fmtTime(duration)}</span>
             </div>}
             <div className="sur-now-controls">
-              {!current.live && <button className={`sur-ctrlbtn ${shuffle ? "on" : ""}`} onClick={() => setShuffle((s) => !s)} title="Shuffle">
+              {!current.live && <button className={`sur-ctrlbtn ${shuffle ? "on" : ""}`} onClick={() => setShuffle((s) => !s)} title={tx("Shuffle")}>
                 <Shuffle size={18} />
               </button>}
-              <button className="sur-ctrlbtn" aria-label={current?.live ? "Previous station" : "Previous song"} onClick={prev}><SkipBack size={24} fill="currentColor" /></button>
-              <button className="sur-playbtn" aria-label={isPlaying ? "Pause" : "Play"} onClick={togglePlay}>
+              <button className="sur-ctrlbtn" aria-label={tx(current?.live ? "Previous station" : "Previous song")} onClick={prev}><SkipBack size={24} fill="currentColor" /></button>
+              <button className="sur-playbtn" aria-label={tx(isPlaying ? "Pause" : "Play")} onClick={togglePlay}>
                 {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" style={{ marginLeft: 3 }} />}
               </button>
-              <button className="sur-ctrlbtn" aria-label={current?.live ? "Next station" : "Next song"} onClick={next}><SkipForward size={24} fill="currentColor" /></button>
+              <button className="sur-ctrlbtn" aria-label={tx(current?.live ? "Next station" : "Next song")} onClick={next}><SkipForward size={24} fill="currentColor" /></button>
               {!current.live && <button
-                className={`sur-ctrlbtn ${repeat !== "off" ? "on" : ""}`}
-                onClick={() => setRepeat((r) => (r === "off" ? "all" : r === "all" ? "one" : "off"))}
-                title={`Repeat: ${repeat}`}
-              >
+                  className={`sur-ctrlbtn ${repeat !== "off" ? "on" : ""}`}
+                  onClick={() => setRepeat((r) => r === "off" ? "all" : r === "all" ? "one" : "off")}
+                  title={tx("Repeat: {v0}", { v0: repeat })}>
+
                 {repeat === "one" ? <Repeat1 size={18} /> : <Repeat size={18} />}
               </button>}
             </div>
           </div>
         </div>
-      )}
+          }
 
       {current && <div className={`sur-player ${current.live ? "sur-player-radio" : ""}`} inert={nowOpen ? "" : undefined}>        <div className="sur-np">
-          {current ? (
-            <>
-              <div className="sur-vinyl-wrap" onClick={() => setNowOpen(true)} title="Open now playing">
+          {current ?
+              <>
+              <div className="sur-vinyl-wrap" onClick={() => setNowOpen(true)} title={tx("Open now playing")}>
                 <div className={`sur-vinyl-glow ${isPlaying && audioPlaying && !buffering ? "on" : ""}`} />
                 <div className={`sur-vinyl ${isPlaying && audioPlaying && !buffering ? "spin" : ""}`}>
                   <Cover
-                    src={current.cover}
-                    seed={current.album || current.title}
-                    size={16}
-                    lookup={{ album: current.album, artist: current.director }}
-                  />
+                      src={current.cover}
+                      seed={current.album || current.title}
+                      size={16}
+                      lookup={{ album: current.album, artist: current.director }} />
+
                 </div>
               </div>
-              <button className="sur-np-meta" aria-label="Open now playing" onClick={() => setNowOpen(true)}>
+              <button className="sur-np-meta" aria-label={tx("Open now playing")} onClick={() => setNowOpen(true)}>
                 <span className="t">{current.title}</span>
-                <span className="a">{current.live ? <RadioStatus playback={radioPlayback} /> : current.artist}</span>
+                <span className="a">{current.live ? <><RadioStatus playback={radioPlayback} />{radioSong && <span className="rg-mini-song"> · {radioSong.title}</span>}</> : current.artist}</span>
               </button>
-              <button className="sur-ctrlbtn" onClick={() => setNowOpen(true)} title="Open now playing">
+              <button className="sur-ctrlbtn" onClick={() => setNowOpen(true)} title={tx("Open now playing")}>
                 <ChevronUp size={16} />
               </button>
               <button className={`sur-heart ${liked.has(current.id) ? "liked" : ""}`} onClick={() => toggleLike(current.id)}
-                aria-label={`${liked.has(current.id) ? "Remove from" : "Add to"} favourites`} aria-pressed={liked.has(current.id)}>
+                aria-label={tx(liked.has(current.id) ? "Remove from favourites" : "Add to favourites")} aria-pressed={liked.has(current.id)}>
                 <Heart size={16} fill={liked.has(current.id) ? "currentColor" : "none"} />
               </button>
-            </>
-          ) : (
-            <p className="sur-noqueue">Nothing playing yet</p>
-          )}
+            </> :
+
+              <p className="sur-noqueue">{tx("Nothing playing yet")}</p>
+              }
         </div>
 
         <div className="sur-center">
           <div className="sur-controls">
             {!current?.live && <button
-              className={`sur-ctrlbtn ${shuffle ? "on" : ""}`}
-              onClick={() => setShuffle((s) => !s)}
-              title={shuffle ? "Shuffle on" : "Shuffle off"}
-            >
+                  className={`sur-ctrlbtn ${shuffle ? "on" : ""}`}
+                  onClick={() => setShuffle((s) => !s)}
+                  title={tx(shuffle ? "Shuffle on" : "Shuffle off")}>
+
               <Shuffle size={15} />
             </button>}
-            <button className="sur-ctrlbtn" aria-label={current?.live ? "Previous station" : "Previous song"} onClick={prev} disabled={!current}><SkipBack size={17} fill="currentColor" /></button>
-            <button className="sur-playbtn" aria-label={isPlaying ? "Pause" : "Play"} onClick={togglePlay} disabled={!current}>
+            <button className="sur-ctrlbtn" aria-label={tx(current?.live ? "Previous station" : "Previous song")} onClick={prev} disabled={!current}><SkipBack size={17} fill="currentColor" /></button>
+            <button className="sur-playbtn" aria-label={tx(isPlaying ? "Pause" : "Play")} onClick={togglePlay} disabled={!current}>
               {isPlaying ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" style={{ marginLeft: 2 }} />}
             </button>
-            <button className="sur-ctrlbtn" aria-label={current?.live ? "Next station" : "Next song"} onClick={next} disabled={!current}><SkipForward size={17} fill="currentColor" /></button>
+            <button className="sur-ctrlbtn" aria-label={tx(current?.live ? "Next station" : "Next song")} onClick={next} disabled={!current}><SkipForward size={17} fill="currentColor" /></button>
             {!current?.live && <button
-              className={`sur-ctrlbtn ${repeat !== "off" ? "on" : ""}`}
-              onClick={() => setRepeat((r) => (r === "off" ? "all" : r === "all" ? "one" : "off"))}
-              title={`Repeat: ${repeat}`}
-            >
+                  className={`sur-ctrlbtn ${repeat !== "off" ? "on" : ""}`}
+                  onClick={() => setRepeat((r) => r === "off" ? "all" : r === "all" ? "one" : "off")}
+                  title={tx("Repeat: {v0}", { v0: repeat })}>
+
               {repeat === "one" ? <Repeat1 size={15} /> : <Repeat size={15} />}
             </button>}
           </div>
           {!current?.live && <div className="sur-seek">
-            <span>{current?.live ? "LIVE" : fmtTime(currentTime)}</span>
+            <span>{tx(current?.live ? "LIVE" : fmtTime(currentTime))}</span>
             <input
-              type="range"
-              min={0}
-              max={duration || 0}
-              value={currentTime}
-              onChange={(e) => {
-                const t = Number(e.target.value);
-                setCurrentTime(t);
-                if (audioRef.current) audioRef.current.currentTime = t;
-              }}
-              disabled={!current || current.live}
-            />
+                  type="range"
+                  min={0}
+                  max={duration || 0}
+                  value={currentTime}
+                  onChange={(e) => {
+                    const t = Number(e.target.value);
+                    setCurrentTime(t);
+                    if (audioRef.current) audioRef.current.currentTime = t;
+                  }}
+                  disabled={!current || current.live} />
+
             <span>{current?.live ? "●" : fmtTime(duration)}</span>
           </div>}
         </div>
 
         <div className="sur-right">
           <button
-            className={`sur-ctrlbtn ${sleepLeft ? "on" : ""}`}
-            title={sleepLeft ? `Sleep in ${fmtTime(sleepLeft)}` : "Sleep timer"}
-            onClick={() => setNowOpen(true)}
-          >
+                className={`sur-ctrlbtn ${sleepLeft ? "on" : ""}`}
+                title={tx(sleepLeft ? `Sleep in ${fmtTime(sleepLeft)}` : "Sleep timer")}
+                onClick={() => setNowOpen(true)}>
+
             <Moon size={15} />
           </button>
           {sleepLeft > 0 && <span className="sur-sleep">{fmtTime(sleepLeft)}</span>}
@@ -2458,65 +2472,68 @@ export default function SurMusicPlayer() {
           <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
         </div>
       </div>}
-      <nav className="sur-bottomnav" aria-label="Main navigation" inert={nowOpen ? "" : undefined}>
+      <nav className="sur-bottomnav" aria-label={tx("Main navigation")} inert={nowOpen ? "" : undefined}>
         {NAV_ITEMS.map(([label, target, Icon]) =>
-          <button key={target} className={`sur-navbtn ${view === target || (target === "library" && !["for-you", "radio", "liked", "search", "preferences"].includes(view)) ? "active" : ""}`}
+            <button key={target} className={`sur-navbtn ${view === target || target === "library" && !["for-you", "radio", "liked", "search", "preferences"].includes(view) ? "active" : ""}`}
             aria-current={view === target ? "page" : undefined}
-            onClick={() => { setView(target); setSelected(null); }}><Icon size={20} /><span>{label}</span></button>)}
+            onClick={() => {setView(target);setSelected(null);}}><Icon size={20} /><span>{tx(label)}</span></button>)}
       </nav>
     </div>
     </TrackActions.Provider>
-  );
+    </I18nProvider>);
+
 }
 
 function LyricsPanel({ lyrics, busy, active, live, onSeek }) {
+  const { t: tx } = useI18n();
   const activeRef = useRef(null);
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [active]);
 
-  if (live) return <p className="sur-lyrics-note">Live radio doesn't carry lyrics.</p>;
-  if (busy) return <p className="sur-lyrics-note">Looking for lyrics…</p>;
-  if (!lyrics) return <p className="sur-lyrics-note">No lyrics found for this track.</p>;
+  if (live) return <p className="sur-lyrics-note">{tx("Live radio doesn't carry lyrics.")}</p>;
+  if (busy) return <p className="sur-lyrics-note">{tx("Looking for lyrics…")}</p>;
+  if (!lyrics) return <p className="sur-lyrics-note">{tx("No lyrics found for this track.")}</p>;
 
   if (!lyrics.synced.length) {
     return (
       <div className="sur-lyrics">
-        {lyrics.plain.split("\n").map((line, i) => (
-          <span className="sur-lyric plain" key={i}>{line || "\u00a0"}</span>
-        ))}
-      </div>
-    );
+        {lyrics.plain.split("\n").map((line, i) =>
+        <span className="sur-lyric plain" key={i}>{line || "\u00a0"}</span>
+        )}
+      </div>);
+
   }
 
   return (
     <div className="sur-lyrics">
-      {lyrics.synced.map((line, i) => (
-        <button
-          key={`${line.time}-${i}`}
-          ref={i === active ? activeRef : null}
-          className={`sur-lyric ${i === active ? "active" : ""}`}
-          onClick={() => onSeek(line.time)}
-          title="Jump to this line"
-        >
+      {lyrics.synced.map((line, i) =>
+      <button
+        key={`${line.time}-${i}`}
+        ref={i === active ? activeRef : null}
+        className={`sur-lyric ${i === active ? "active" : ""}`}
+        onClick={() => onSeek(line.time)}
+        title={tx("Jump to this line")}>
+
           {line.text || "\u00a0"}
         </button>
-      ))}
-    </div>
-  );
+      )}
+    </div>);
+
 }
 
 function Cover({ src, seed = "", alt = "", size = 18, lookup = null }) {
+  const { t: tx } = useI18n();
   const [failed, setFailed] = useState(false);
   const [found, setFound] = useState(null);
 
   useEffect(() => {
     // Only reach out for art when there's nothing usable to show.
-    if (!lookup || (src && !failed)) return;
+    if (!lookup || src && !failed) return;
     let live = true;
     lookupCover(lookup.album, lookup.artist).then((url) => live && url && setFound(url));
-    return () => { live = false; };
+    return () => {live = false;};
   }, [lookup?.album, lookup?.artist, src, failed]);
 
   const url = found || (failed ? null : src);
@@ -2524,16 +2541,16 @@ function Cover({ src, seed = "", alt = "", size = 18, lookup = null }) {
     return (
       <img
         src={url}
-        alt={alt}
+        alt={tx(alt)}
         onError={() => setFailed(true)}
         // archive.org auto-generates a 180x45 waveform for every audio item;
         // it isn't cover art and makes every album look identical.
         onLoad={(e) => {
           const { naturalWidth: w, naturalHeight: h } = e.target;
           if (h && (h < 80 || w / h > 2)) setFailed(true);
-        }}
-      />
-    );
+        }} />);
+
+
   }
   return <GeneratedArt seed={seed} size={size} />;
 }
@@ -2543,62 +2560,65 @@ function GeneratedArt({ seed, size }) {
   const text = String(seed || "?");
   let hash = 0;
   for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) % 360;
-  const initials = text.replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/)
-    .slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+  const initials = text.replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).
+  slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
   return (
     <div
       className="sur-genart"
-      style={{ background: `linear-gradient(135deg, hsl(${hash} 55% 32%), hsl(${(hash + 48) % 360} 60% 18%))` }}
-    >
+      style={{ background: `linear-gradient(135deg, hsl(${hash} 55% 32%), hsl(${(hash + 48) % 360} 60% 18%))` }}>
+
       <span style={{ fontSize: Math.max(11, size) }}>{initials}</span>
-    </div>
-  );
+    </div>);
+
 }
 
 function CollectionGrid({ items, onOpen, round = false, icon = Disc3 }) {
+  const { t: tx } = useI18n();
   return (
     <div className="sur-grid">
-      {items.map((item) => (
-        <div className={`sur-tile ${item.active ? "active" : ""}`} key={item.id || `${item.kind}:${item.name}`} role="button" tabIndex={0}
-          aria-pressed={item.live ? Boolean(item.active) : undefined}
-          onKeyDown={(e) => { if (["Enter", " "].includes(e.key)) { e.preventDefault(); onOpen(item); } }} onClick={() => onOpen(item)}>
+      {items.map((item) =>
+      <div className={`sur-tile ${item.active ? "active" : ""}`} key={item.id || `${item.kind}:${item.name}`} role="button" tabIndex={0}
+      aria-pressed={item.live ? Boolean(item.active) : undefined}
+      onKeyDown={(e) => {if (["Enter", " "].includes(e.key)) {e.preventDefault();onOpen(item);}}} onClick={() => onOpen(item)}>
           <div className={`sur-tile-art ${round ? "round" : ""}`}>
             <Cover src={item.cover} seed={item.name || item.title} size={26} />
           </div>
           <p className="sur-tile-title">{item.name || item.title}</p>
           <p className="sur-tile-sub">{item.subtitle}</p>
-          {item.detail && <p className="sur-tile-quality">{item.active ? "Playing · " : ""}{item.detail}</p>}
+          {item.detail && <p className="sur-tile-quality">{tx(item.active ? "Playing · " : "")}{item.detail}</p>}
         </div>
-      ))}
-    </div>
-  );
+      )}
+    </div>);
+
 }
 
 function SectionRow({ title, items, onOpen, round = false }) {
+  const { t: tx } = useI18n();
   if (!items.length) return null;
   return (
     <div className="sur-section">
       <div className="sur-section-title">
-        <h2>{title}</h2>
+        <h2>{tx(title)}</h2>
         <span className="tag">{items.length}</span>
       </div>
       <div className="sur-row">
-        {items.map((item) => (
-          <div className="sur-card" key={`${item.kind}:${item.name}`} role="button" tabIndex={0}
-            onKeyDown={(e) => { if (["Enter", " "].includes(e.key)) { e.preventDefault(); onOpen(item); } }} onClick={() => onOpen(item)}>
+        {items.map((item) =>
+        <div className="sur-card" key={`${item.kind}:${item.name}`} role="button" tabIndex={0}
+        onKeyDown={(e) => {if (["Enter", " "].includes(e.key)) {e.preventDefault();onOpen(item);}}} onClick={() => onOpen(item)}>
             <div className={`sur-tile-art ${round ? "round" : ""}`} style={{ marginBottom: 10 }}>
               <Cover src={item.cover} seed={item.name} size={24} />
             </div>
             <p className="sur-card-title">{item.name}</p>
             <p className="sur-card-artist">{item.subtitle}</p>
           </div>
-        ))}
+        )}
       </div>
-    </div>
-  );
+    </div>);
+
 }
 
 function TrackList({ tracks, onPlay, currentId, isPlaying, liked, onToggleLike, onAdd, onRemove, onMove }) {
+  const { t: tx } = useI18n();
   const actions = useContext(TrackActions);
   return (
     <div className="sur-list">
@@ -2606,69 +2626,69 @@ function TrackList({ tracks, onPlay, currentId, isPlaying, liked, onToggleLike, 
         const active = currentId === t.id;
         return (
           <div key={`${t.id}:${idx}`} className={`sur-row-item ${active ? "playing" : ""}`}
-            draggable={Boolean(onMove)} onDragStart={(e) => e.dataTransfer.setData("text/plain", String(idx))}
-            onDragOver={(e) => { if (onMove) e.preventDefault(); }}
-            onDrop={(e) => { if (!onMove) return; e.preventDefault(); const data = e.dataTransfer.getData("text/plain");
-              if (/^\d+$/.test(data)) onMove(Number(data), idx); }}>
+          draggable={Boolean(onMove)} onDragStart={(e) => e.dataTransfer.setData("text/plain", String(idx))}
+          onDragOver={(e) => {if (onMove) e.preventDefault();}}
+          onDrop={(e) => {if (!onMove) return;e.preventDefault();const data = e.dataTransfer.getData("text/plain");
+            if (/^\d+$/.test(data)) onMove(Number(data), idx);}}>
 
             <div className="sur-idx">
-              {active && isPlaying ? (
-                <div className="sur-eq"><span /><span /><span /></div>
-              ) : (
-                idx + 1
-              )}
+              {active && isPlaying ?
+              <div className="sur-eq"><span /><span /><span /></div> :
+
+              idx + 1
+              }
             </div>
             <div className="sur-thumb"><Cover src={t.cover} seed={t.album || t.title} size={14} /></div>
             <div className="sur-meta">
-              <button className="sur-track-title" onClick={() => onPlay(idx)} aria-label={`Play ${t.title}`}>{t.title}</button>
+              <button className="sur-track-title" onClick={() => onPlay(idx)} aria-label={tx("Play {v0}", { v0: t.title })}>{t.title}</button>
               <p className="a">
-                {t.director && t.director !== "Unknown" && t.director !== t.artist
-                  ? `${t.artist} · ${t.director}`
-                  : t.artist}
+                {tx(t.director && t.director !== "Unknown" && t.director !== t.artist ?
+                `${t.artist} · ${t.director}` :
+                t.artist)}
               </p>
             </div>
             <div className="sur-rowacts">
               <button
                 className={`sur-heart ${liked.has(t.id) ? "liked" : ""}`}
-                aria-label={`${liked.has(t.id) ? "Unlike" : "Like"} ${t.title}`} aria-pressed={liked.has(t.id)}
-                onClick={(e) => { e.stopPropagation(); onToggleLike(t.id); }}
-              >
+                aria-label={tx(liked.has(t.id) ? "Remove {station} from favourites" : "Add {station} to favourites", { station: t.title })} aria-pressed={liked.has(t.id)}
+                onClick={(e) => {e.stopPropagation();onToggleLike(t.id);}}>
+
                 <Heart size={15} fill={liked.has(t.id) ? "currentColor" : "none"} />
               </button>
               <details className="sur-track-menu">
-                <summary aria-label={`Options for ${t.title}`}><MoreHorizontal size={18} /></summary>
+                <summary aria-label={tx("Options for {v0}", { v0: t.title })}><MoreHorizontal size={18} /></summary>
                 <div className="sur-track-menu-items">
-                  <button onClick={(e) => { actions?.enqueue(t, true); e.currentTarget.closest("details").open = false; }}>Play next</button>
-                  <button onClick={(e) => { actions?.enqueue(t); e.currentTarget.closest("details").open = false; }}>Add to queue</button>
-                  <button onClick={(e) => { (onAdd || actions?.onAdd)?.(t); e.currentTarget.closest("details").open = false; }}>Add to playlist</button>
+                  <button onClick={(e) => {actions?.enqueue(t, true);e.currentTarget.closest("details").open = false;}}>{tx("Play next")}</button>
+                  <button onClick={(e) => {actions?.enqueue(t);e.currentTarget.closest("details").open = false;}}>{tx("Add to queue")}</button>
+                  <button onClick={(e) => {(onAdd || actions?.onAdd)?.(t);e.currentTarget.closest("details").open = false;}}>{tx("Add to playlist")}</button>
                   {isSong(t) && actions?.onTaste && <>
                     {[["more", "More like this"], ["less", "Less like this"], ["hidden", "Hide from my mix"]].map(([value, label]) =>
-                      <button key={value} aria-pressed={actions.taste[t.id] === value} onClick={event => {
-                        actions.onTaste(t.id, actions.taste[t.id] === value ? null : value); event.currentTarget.closest("details").open = false;
-                      }}>{label}</button>)}
+                    <button key={value} aria-pressed={actions.taste[t.id] === value} onClick={(event) => {
+                      actions.onTaste(t.id, actions.taste[t.id] === value ? null : value);event.currentTarget.closest("details").open = false;
+                    }}>{tx(label)}</button>)}
                   </>}
-                  {t.source === "local" && <button onClick={(e) => { actions?.removeLocal(t); e.currentTarget.closest("details").open = false; }}>Remove from device library</button>}
+                  {t.source === "local" && <button onClick={(e) => {actions?.removeLocal(t);e.currentTarget.closest("details").open = false;}}>{tx("Remove from device library")}</button>}
                 </div>
               </details>
               {onMove && <>
-                <button className="sur-heart" aria-label={`Move ${t.title} up`} disabled={idx === 0} onClick={() => onMove(idx, idx - 1)}><ChevronUp size={15} /></button>
-                <button className="sur-heart" aria-label={`Move ${t.title} down`} disabled={idx === tracks.length - 1} onClick={() => onMove(idx, idx + 1)}><ChevronDown size={15} /></button>
+                <button className="sur-heart" aria-label={tx("Move {v0} up", { v0: t.title })} disabled={idx === 0} onClick={() => onMove(idx, idx - 1)}><ChevronUp size={15} /></button>
+                <button className="sur-heart" aria-label={tx("Move {v0} down", { v0: t.title })} disabled={idx === tracks.length - 1} onClick={() => onMove(idx, idx + 1)}><ChevronDown size={15} /></button>
               </>}
-              {onAdd && (
-                <button className="sur-heart" title="Add to playlist" onClick={(e) => { e.stopPropagation(); onAdd(t); }}>
+              {onAdd &&
+              <button className="sur-heart" title={tx("Add to playlist")} onClick={(e) => {e.stopPropagation();onAdd(t);}}>
                   <Plus size={15} />
                 </button>
-              )}
-              {onRemove && (
-                <button className="sur-heart" title="Remove" onClick={(e) => { e.stopPropagation(); onRemove(idx); }}>
+              }
+              {onRemove &&
+              <button className="sur-heart" title={tx("Remove")} onClick={(e) => {e.stopPropagation();onRemove(idx);}}>
                   <Trash2 size={14} />
                 </button>
-              )}
+              }
             </div>
-            <span className="sur-dur">{t.live ? "LIVE" : t.duration ? fmtTime(t.duration) : "—"}</span>
-          </div>
-        );
+            <span className="sur-dur">{tx(t.live ? "LIVE" : t.duration ? fmtTime(t.duration) : "—")}</span>
+          </div>);
+
       })}
-    </div>
-  );
+    </div>);
+
 }

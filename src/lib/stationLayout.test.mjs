@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { orderStations, toggleStationPin, moveStation, forgetStation, loadStationLayout, saveStationLayout } from "./stationLayout.js";
+const stations = ["a", "b", "c", "d"].map(id => ({ id }));
+test("pins and custom order survive storage while new favourites remain visible", () => {
+  const data = new Map();
+  globalThis.localStorage = { getItem: k => data.get(k), setItem: (k,v) => data.set(k,v) };
+  let layout = toggleStationPin({ order: ["c", "a", "b"], pinned: [] }, "b");
+  saveStationLayout(layout);
+  assert.deepEqual(orderStations(stations, loadStationLayout()).map(s => s.id), ["b", "c", "a", "d"]);
+  layout = moveStation(stations, layout, "a", -1);
+  assert.deepEqual(orderStations(stations, layout).map(s => s.id), ["b", "a", "c", "d"]);
+  assert.deepEqual(moveStation(stations, layout, "a", -1), layout, "unpinned stations cannot move above pinned stations");
+  assert.deepEqual(forgetStation(layout, "b").pinned, []);
+  assert.deepEqual(stations.map(s => s.id), ["a", "b", "c", "d"], "reordering does not change the player queue");
+  data.set("raagam.station-layout.v1", "invalid");
+  assert.deepEqual(loadStationLayout(), { order: [], pinned: [] });
+  globalThis.localStorage.setItem = () => { throw new Error("Full"); };
+  assert.equal(saveStationLayout(layout), false);
+});

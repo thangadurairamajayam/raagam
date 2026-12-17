@@ -4,6 +4,31 @@ A personal music player with an on-device library and Tamil radio. No account,
 subscription, or app-inserted advertisements are required for local playback.
 Radio streams may contain the station's own advertisements.
 
+## Language, favourite order and current songs
+
+Use **Language / மொழி** above the page, or the language setting under
+**Make it yours**, to switch between English and Tamil. Navigation, settings,
+radio controls and playback messages follow the selection immediately and it
+is remembered on this device. Station names and broadcaster song titles stay
+as supplied. Older saved preferences continue to open in English.
+
+In a favourite-station section, choose **Arrange**. Pin stations to keep them
+first, then use the up/down buttons to order stations within the pinned or
+unpinned group. Choose **Done** to return to listening. The same saved order
+appears on For You, Radio, Favourites and the Now Playing favourites list.
+Changing this order leaves the current playback queue untouched. Removing a
+favourite also removes its saved pin; adding new favourites keeps existing order.
+
+While supported Zeno stations play, Raagam reads the broadcaster's public
+metadata feed and shows the current title and artist on Home and Now Playing,
+with the title in the mini-player and device media controls. A film name appears
+only if the broadcaster explicitly supplies an album/film field; it is never
+guessed from a song title. Metadata stops when playback pauses, clears on station
+changes or feed errors, and never replaces saved station names or queue entries.
+Stations without a supported feed, including the current SouthRadios mounts,
+show the station and playback status; Now Playing explains when song details
+aren't available. Feed outages do not interrupt audio. No music API key is needed.
+
 ## Add and listen to your songs
 
 1. Open **Library**, then **All songs**, and choose **Add songs** or **Add music folder**.

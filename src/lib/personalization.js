@@ -3,7 +3,7 @@ import { resolveTrack } from "./playerState.js";
 const PREFS_KEY = "raagam.preferences.v1";
 const TASTE_KEY = "raagam.taste.v1";
 export const DEFAULT_PREFERENCES = Object.freeze({
-  name: "", start: "for-you", theme: "ilayaraja", largeText: false,
+  name: "", start: "for-you", theme: "ilayaraja", largeText: false, language: "en",
   shuffle: true, repeat: "off", keepPlaying: true, mixMode: "favourites", volume: .8,
 });
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -17,6 +17,7 @@ export function sanitizePreferences(value) {
     start: choice(p.start, ["for-you", "radio", "liked", "library"], DEFAULT_PREFERENCES.start),
     theme: choice(p.theme, ["ilayaraja", "nature", "dark"], DEFAULT_PREFERENCES.theme),
     largeText: p.largeText === true,
+    language: choice(p.language, ["en", "ta"], "en"),
     shuffle: typeof p.shuffle === "boolean" ? p.shuffle : DEFAULT_PREFERENCES.shuffle,
     repeat: choice(p.repeat, ["off", "all", "one"], "off"),
     keepPlaying: typeof p.keepPlaying === "boolean" ? p.keepPlaying : true,
