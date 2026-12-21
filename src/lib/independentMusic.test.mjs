@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
 import { independentLicence, TAMIL_INDEPENDENT_TRACKS, downloadIndependentSong, MAX_OFFLINE_SONG_BYTES } from "./independentMusic.js";
 
 const song = TAMIL_INDEPENDENT_TRACKS[0];
@@ -10,8 +11,18 @@ test("Tamil catalogue tracks have playable source URLs and recording credits", (
   for (const track of TAMIL_INDEPENDENT_TRACKS) {
     assert.equal(track.language, "ta");
     assert.match(track.tamilTitle, /[\u0b80-\u0bff]/);
-    assert.match(track.src, /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\//);
-    assert.ok(track.credit && track.artist && track.pageUrl && independentLicence(track.licenceUrl));
+    const licence = independentLicence(track.licenceUrl);
+    assert.ok(track.artist && track.lyricsBy && track.pageUrl && licence);
+    if (track.provider === "blogswara") {
+      assert.match(track.pageUrl, /^http:\/\/www\.blogswara\.org\/v\d+\/[A-Za-z0-9_]+\.html$/);
+      assert.match(track.src, /^\.\/music\/blogswara\/[a-z0-9-]+\.mp3$/);
+      assert.equal(statSync(new URL(`../../public/${track.src}`, import.meta.url)).size, track.size);
+      assert.equal(licence.label, "CC BY-NC-ND 2.5 IN");
+      assert.ok(track.musicBy);
+    } else {
+      assert.match(track.src, /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\//);
+      assert.ok(track.credit);
+    }
   }
   for (const url of ["https://evil.test/licenses/by/4.0/", "https://creativecommons.org.evil.test/licenses/by/4.0/", null]) {
     assert.equal(independentLicence(url), null);

@@ -146,9 +146,11 @@ Station hearts save favourites even before the station has been played.
 The player has large Previous/Play/Next controls; its radio view includes a
 station list, favourites and an explicit Off/15/30/60-minute sleep timer.
 
-**Tamil songs** contains independently recorded Tamil tracks from Wikimedia
-Commons. Browse by song or open the Bharathiyar collection. Use **Save offline**
-to keep a copy in the browser, with performer, recording and licence credits.
+**Tamil songs** contains Bharathiyar recordings from Wikimedia Commons and Tamil
+independent tracks from Blogswara. Browse all songs or open an album to play its
+Tamil tracks in order. **Save offline** keeps a copy in the browser with artist,
+source and licence credits. Blogswara's original MP3s are shared unchanged under
+CC BY-NC-ND 2.5 India. [Track credits](public/music/blogswara/CREDITS.md).
 Film songs are available through Tamil radio, where broadcasters choose the
 playlist. The English blocSonic catalogue and its entries in restored listening
 lists are retired.

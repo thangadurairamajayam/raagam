@@ -1,20 +1,24 @@
 import React, { useState } from "react";
-import { Check, Disc3, Download, Heart, ListEnd, ListPlus, Loader2, Pause, Play, RadioTower, Search } from "lucide-react";
+import { ArrowLeft, Check, Disc3, Download, Heart, ListEnd, ListPlus, Loader2, Pause, Play, RadioTower, Search } from "lucide-react";
 import { useI18n } from "./I18n.jsx";
-import { independentLicence, TAMIL_COLLECTION, TAMIL_INDEPENDENT_TRACKS } from "../lib/independentMusic.js";
+import { findIndependentSong, independentLicence, TAMIL_INDEPENDENT_TRACKS } from "../lib/independentMusic.js";
 import "./freeMusic.css";
 
 const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 const megabytes = bytes => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-export function MusicCredits({ song }) {
+export function MusicCredits({ song: entry }) {
   const { t } = useI18n();
+  const song = findIndependentSong(entry?.id);
   const licence = independentLicence(song?.licenceUrl);
-  if (!licence || !/^https:\/\/commons\.wikimedia\.org\/wiki\/File:[A-Za-z0-9_.-]+$/.test(song?.pageUrl || "")) return null;
+  if (!licence) return null;
   return <details className="rg-song-credits">
     <summary>{t("Source, credits & licence")}</summary>
     <p>{song.title} · {song.artist}</p>
-    <p>{t("Lyrics by Subramania Bharati")} · {t("Recording credit")} {song.credit}</p>
+    <p>{song.publisher} · {t(song.album)}</p>
+    <p>{t("Lyrics by {name}", { name: song.lyricsBy })}</p>
+    {song.musicBy && <p>{t("Music by {name}", { name: song.musicBy })}</p>}
+    {song.credit && <p>{song.provider === "wikimedia-tamil" ? `${t("Recording credit")} ${song.credit}` : song.credit}</p>}
     <p><a href={song.pageUrl} target="_blank" rel="noreferrer">{t("Source & credits")}</a> · <a href={licence.url} target="_blank" rel="noreferrer">{licence.label}</a></p>
     {song.convertedBySource && <p>{t("MP3 version supplied by Wikimedia Commons.")}</p>}
   </details>;
@@ -37,9 +41,19 @@ export default function OnlineMusic({ current, isPlaying, onPlay, onPause, onFav
   const { t, language } = useI18n();
   const [query, setQuery] = useState("");
   const [grouped, setGrouped] = useState(false);
+  const [selectedAlbum, setSelectedAlbum] = useState(null);
   const term = query.trim().normalize("NFC").toLowerCase();
-  const songs = TAMIL_INDEPENDENT_TRACKS.filter(song => [song.title, song.tamilTitle, song.artist, song.album, t(song.album)]
+  const matchingSongs = TAMIL_INDEPENDENT_TRACKS.filter(song => [song.title, song.tamilTitle, song.artist, song.album, t(song.album), song.lyricsBy]
     .some(value => value.normalize("NFC").toLowerCase().includes(term)));
+  const albums = new Map();
+  for (const song of matchingSongs) {
+    const albumSongs = albums.get(song.album) || [];
+    albumSongs.push(song);
+    albums.set(song.album, albumSongs);
+  }
+  const showingAlbums = grouped && !selectedAlbum;
+  const songs = selectedAlbum ? albums.get(selectedAlbum) || [] : matchingSongs;
+  const countLabel = count => `${count} ${t(count === 1 ? "song" : "songs")}`;
   const saving = ["downloading", "saving"].includes(download?.status);
 
   return <div className="rg-online-page rg-free-music">
@@ -49,19 +63,28 @@ export default function OnlineMusic({ current, isPlaying, onPlay, onPause, onFav
     </div>
     <p className="sur-subtext">{t("Independent Tamil recordings you can play and save offline.")}</p>
     <div className="rg-free-album-actions" role="group" aria-label={t("Browse Tamil songs")}>
-      <button className={`sur-chip ${grouped ? "" : "active"}`} aria-pressed={!grouped} onClick={() => setGrouped(false)}>{t("Songs")}</button>
-      <button className={`sur-chip ${grouped ? "active" : ""}`} aria-pressed={grouped} onClick={() => setGrouped(true)}>{t("Collections")}</button>
+      <button className={`sur-chip ${grouped ? "" : "active"}`} aria-pressed={!grouped} onClick={() => { setGrouped(false); setSelectedAlbum(null); }}>{t("Songs")}</button>
+      <button className={`sur-chip ${grouped ? "active" : ""}`} aria-pressed={grouped} onClick={() => { setGrouped(true); setSelectedAlbum(null); }}>{t("Albums")}</button>
     </div>
     <label className="rg-station-search"><Search size={18} />
-      <input type="search" aria-label={t("Search Tamil songs")} placeholder={t("Search a Tamil song or singer")} value={query} onChange={event => setQuery(event.target.value)} />
+      <input type="search" aria-label={t("Search Tamil songs")} placeholder={t("Search by song, singer or album")} value={query} onChange={event => setQuery(event.target.value)} />
     </label>
     <OfflineStatus download={download} onCancel={onCancelSave} />
-    {grouped && songs.length > 0 && <div className="rg-free-heading">
-      <h2>{t(TAMIL_COLLECTION)}</h2>
-      <button className="sur-btn primary" onClick={() => onPlay(songs, 0)}><Play size={17} />{t("Play collection")}</button>
+    {selectedAlbum && <>
+      <button className="sur-btn" onClick={() => setSelectedAlbum(null)}><ArrowLeft size={16} />{t("Back to albums")}</button>
+      <div className="rg-free-heading">
+        <h2>{t(selectedAlbum)}</h2>
+        <button className="sur-btn primary" onClick={() => onPlay(TAMIL_INDEPENDENT_TRACKS.filter(song => song.album === selectedAlbum), 0)}><Play size={17} />{t("Play album")}</button>
+      </div>
+    </>}
+    {showingAlbums && <div className="rg-free-album-grid">
+      {[...albums].map(([album, albumSongs]) => <button key={album} className="sur-btn rg-free-album" onClick={() => setSelectedAlbum(album)}>
+        <Disc3 size={23} /><span><strong>{t(album)}</strong><small>{countLabel(albumSongs.length)}</small></span>
+      </button>)}
     </div>}
     {!songs.length && <p className="sur-empty">{t("No Tamil songs match that search.")}</p>}
-    <div className="rg-online-song-list">{songs.map((song, index) => {
+    {!showingAlbums && songs.length > 0 && <p className="rg-free-song-count" role="status">{countLabel(songs.length)}</p>}
+    {!showingAlbums && <div className="rg-online-song-list">{songs.map((song, index) => {
       const playing = current?.id === song.id && isPlaying;
       const saved = savedIds.has(song.id);
       const title = language === "ta" ? song.tamilTitle : song.title;
@@ -88,7 +111,7 @@ export default function OnlineMusic({ current, isPlaying, onPlay, onPause, onFav
         </div>
         <MusicCredits song={song} />
       </article>;
-    })}</div>
+    })}</div>}
     <p className="rg-free-publisher"><Disc3 size={17} />{t("Offline copies stay in this browser. Clearing site data removes them.")}</p>
     <section className="rg-free-callout">
       <RadioTower size={24} /><div><h2>{t("Tamil film music on radio")}</h2><p>{t("Film tracks are available through live stations. Each station chooses what plays.")}</p></div>

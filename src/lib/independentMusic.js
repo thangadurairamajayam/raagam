@@ -1,7 +1,9 @@
+import { BLOGSWARA_TRACKS } from "./blogswara.js";
+
 // Reviewed Tamil performances published as the recorders' own work on Commons.
 // The collection title is Raagam's grouping, independent of the original file titles.
-export const TAMIL_COLLECTION = "Bharathiyar Songs";
-export const MUSIC_PUBLISHER = { name: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/Category:Tamil-language_songs" };
+const TAMIL_COLLECTION = "Bharathiyar Songs";
+const MUSIC_PUBLISHER = { name: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/Category:Tamil-language_songs" };
 const LICENCE_URL = "https://creativecommons.org/licenses/by-sa/3.0/";
 const recordings = [
   { key: "suttum-vizhi", title: "Suttum Vizhi Sudar", tamilTitle: "சுட்டும் விழிச்சுடர்", artist: "Srinidhi",
@@ -12,13 +14,15 @@ const recordings = [
     credit: "Bharathjosh", file: "Aasai_mugam.ogg", folder: "3/3e", duration: 79, size: 3432184 },
   { key: "chinnanchiru", title: "Chinnanchiru Kiliye", tamilTitle: "சின்னஞ்சிறு கிளியே", artist: "Harini",
     credit: "Bharathjosh", file: "Ta-Chinanjiru.ogg", folder: "2/28", duration: 121, size: 5290714 },
+  { key: "senthamizh-nadu", title: "Senthamizh Nadu", tamilTitle: "செந்தமிழ் நாடு", artist: "Nandhini (SSN)",
+    credit: "Bharathjosh", file: "Ta-Senthamizh_Nadu.ogg", folder: "9/99", duration: 99, size: 4341336 },
 ];
 
-export const TAMIL_INDEPENDENT_TRACKS = recordings.map((recording, index) => {
+const commonsTracks = recordings.map((recording, index) => {
   const { key, title, tamilTitle, artist, credit, file, folder, duration, size, mp3 } = recording;
   const audioPath = mp3 ? `transcoded/${folder}/${file}/${file}.mp3` : `${folder}/${file}`;
   return {
-    id: `tamil-indie:${key}`, title, tamilTitle, artist, credit, duration, size,
+    id: `tamil-indie:${key}`, title, tamilTitle, artist, credit, duration, size, lyricsBy: "Subramania Bharati",
     album: TAMIL_COLLECTION, track: index + 1, genre: "Tamil independent", language: "ta",
     source: "archive", provider: "wikimedia-tamil", fileName: mp3 ? `${key}.mp3` : `${key}.ogg`,
     audioType: mp3 ? "audio/mpeg" : "audio/ogg", convertedBySource: Boolean(mp3),
@@ -28,6 +32,12 @@ export const TAMIL_INDEPENDENT_TRACKS = recordings.map((recording, index) => {
     publisher: MUSIC_PUBLISHER.name, publisherUrl: MUSIC_PUBLISHER.url,
   };
 });
+
+export const TAMIL_INDEPENDENT_TRACKS = [...commonsTracks, ...BLOGSWARA_TRACKS];
+const tracksById = new Map(TAMIL_INDEPENDENT_TRACKS.map(track => [track.id, track]));
+export function findIndependentSong(id) {
+  return tracksById.get(id);
+}
 
 const CC_PATH = /^\/licenses\/(by|by-sa|by-nd|by-nc|by-nc-sa|by-nc-nd)\/(1\.0|2\.0|2\.5|3\.0|4\.0)(?:\/([a-z]{2}))?\/?$/i;
 export function independentLicence(value) {
@@ -50,7 +60,7 @@ export function independentLicence(value) {
 export const MAX_OFFLINE_SONG_BYTES = 64 * 1024 * 1024;
 export async function downloadIndependentSong(track, { signal, onProgress = () => {} } = {}) {
   // Resolve the file from the reviewed catalogue, never a stored or imported URL.
-  const fresh = TAMIL_INDEPENDENT_TRACKS.find(song => song.id === track.id);
+  const fresh = findIndependentSong(track.id);
   if (!fresh) throw new Error("This song cannot be saved from this source.");
   if (fresh.size > MAX_OFFLINE_SONG_BYTES) throw new Error("This song is too large to save here. Choose another song.");
   const response = await fetch(fresh.src, { signal });

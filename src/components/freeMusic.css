@@ -5,6 +5,13 @@
 .rg-song-credits a { color:#f6c482; }
 .rg-free-publisher > svg { color:#f6c482; flex-shrink:0; }
 .rg-free-album-actions { justify-content:flex-start; margin:18px 0; }
+.rg-free-album-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:12px; margin:16px 0; }
+.rg-free-album-grid .rg-free-album { min-height:76px; justify-content:flex-start; gap:14px; text-align:left; }
+.rg-free-album > svg { flex-shrink:0; color:#f6c482; }
+.rg-free-album strong,.rg-free-album small { display:block; }
+.rg-free-album small,.rg-free-song-count { color:var(--muted); font-size:12px; }
+.rg-free-album small { margin-top:4px; }
+.rg-free-song-count { margin:16px 0 0; }
 .rg-free-song { padding:12px 0; border-bottom:1px solid var(--border); }
 .rg-free-song-main { display:flex; gap:12px; align-items:center; }
 .rg-free-song-play { display:flex; align-items:center; gap:13px; min-width:0; flex:1; padding:9px 0; min-height:50px; background:none; color:var(--text); border:0; text-align:left; font:inherit; cursor:pointer; }

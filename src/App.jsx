@@ -41,7 +41,7 @@ import { loadStationLayout, saveStationLayout, orderStations, toggleStationPin, 
 import { ConnectionBanner, FavoriteFeedback } from "./components/ListeningTools.jsx";
 import { useRadioMetadata } from "./lib/useRadioMetadata.js";
 import OnlineMusic, { MusicCredits } from "./components/OnlineMusic.jsx";
-import { downloadIndependentSong } from "./lib/independentMusic.js";
+import { downloadIndependentSong, findIndependentSong } from "./lib/independentMusic.js";
 import listeningScene from "./assets/ilayaraja-music-nature-v3-reference-bw.jpg";
 import brandMark from "./assets/raagam-mark.svg";
 import { PersonalHome, ListeningPreferences } from "./components/PersonalExperience.jsx";
@@ -897,7 +897,7 @@ export default function SurMusicPlayer() {
       if (downloadPlaybackSource?.id === track.id) setDownloadPlaybackSource(null);
       setTracks((old) => old.filter((t) => t.id !== track.id));
       setQueue((old) => old.map((t) => t.id === track.id ? storedTrack(t) : t));
-      setNotice(track.provider === "wikimedia-tamil" ? "Offline copy removed. You can still find this song under Tamil songs." : "Removed from this device library. Your original file is unchanged.");
+      setNotice(findIndependentSong(track.id) ? "Offline copy removed. You can still find this song under Tamil songs." : "Removed from this device library. Your original file is unchanged.");
       releaseDeviceTracks([track]);
     } catch {setError("Could not remove the saved song. Please try again.");}
   }
@@ -1459,7 +1459,7 @@ export default function SurMusicPlayer() {
   const visibleStations = useMemo(() => filterStations(radioOnlyFavorites ? favoriteStations : radioStations,
     { query: radioQuery, category: radioCategory, sort: radioSort }), [radioOnlyFavorites, favoriteStations, radioStations, radioQuery, radioCategory, radioSort]);
   const favoriteSongs = likedTracks.filter((t) => t.source !== "radio");
-  const savedIndependentIds = useMemo(() => new Set(tracks.filter(track => track.source === "local" && track.provider === "wikimedia-tamil").map(track => track.id)), [tracks]);
+  const savedIndependentIds = useMemo(() => new Set(tracks.filter(track => track.source === "local" && findIndependentSong(track.id)).map(track => track.id)), [tracks]);
   const personalFavorites = useMemo(() => playableSongs(favorites, tracks, taste), [favorites, tracks, taste]);
   const personalMix = useMemo(() => buildPersonalMix({ library: tracks, favorites, recent, taste, mode: preferences.mixMode }),
   [tracks, favorites, recent, taste, preferences.mixMode]);
