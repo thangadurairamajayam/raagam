@@ -2,13 +2,14 @@ import { useI18n } from "./I18n.jsx";
 import React from "react";
 import { Heart, Play, Settings2, ArrowRight, Music2, RotateCcw, Sparkles } from "lucide-react";
 import { FavoriteStations, StationGrid } from "./RadioExperience.jsx";
+import { HomeShortcuts } from "./ListeningTools.jsx";
 import brandMark from "../assets/raagam-mark.svg";
 import "./personal.css";
 import { DiscoveryHero, DiscoverySections, SoundPicker } from "./DiscoveryExperience.jsx";
 
 export function PersonalHome({ preferences, onPreferences, mix, favoriteCount, collections, hiddenOnly,
   recentSongs, renderSongs, current, isPlaying, heroStation, favoriteStations, recentStations,
-  stationProps, busy, onPlayMix, onChooseSongs, onRadio, onSettings, onContinue, continueTrack }) {
+  stationProps, busy, onPlayMix, onChooseSongs, onRadio, onFavorites, onSavedSongs, onSettings, onContinue, continueTrack }) {
   const { t: tx } = useI18n();
   const discovery = preferences.mixMode === "discovery";
   const mixTitle = discovery ? "Play my mix" : "Play my favourites";
@@ -19,11 +20,11 @@ export function PersonalHome({ preferences, onPreferences, mix, favoriteCount, c
       <div className="rg-personal-brand"><img src={brandMark} alt="" /><div><strong className="sur-display">{tx("raagam")}</strong><small>{tx("Tamil radio & music")}</small></div></div>
       <button className="sur-btn" aria-label={tx("Listening preferences")} onClick={onSettings}><Settings2 size={18} /><span>{tx("Make it yours")}</span></button>
     </header>
+    <HomeShortcuts onRadio={onRadio} onFavorites={onFavorites} onLibrary={onSavedSongs} />
     <DiscoveryHero station={heroStation} stationProps={stationProps} name={preferences.name} hasHistory={hasRadioHistory} />
     <SoundPicker preferences={preferences} onChange={onPreferences} />
 
     {favoriteStations.length > 0 && <FavoriteStations stations={favoriteStations} {...stationProps} onBrowse={() => onRadio("")} rail />}
-    <DiscoverySections preferences={preferences} stationProps={stationProps} onRadio={onRadio} />
 
     {recentOtherStations.length > 0 && <section className="rg-radio-section" aria-label={tx("Recently played stations")}>
       <div className="rg-section-heading"><h2>{tx("Recently played")}</h2></div>
@@ -71,6 +72,7 @@ export function PersonalHome({ preferences, onPreferences, mix, favoriteCount, c
     {recentSongs.length > 0 && <section className="rg-radio-section" aria-label={tx("Recently played songs")}>
       <div className="rg-section-heading"><h2>{tx("Back to a song you know")}</h2><span>{tx("Recently played")}</span></div>{renderSongs(recentSongs)}
     </section>}
+    <DiscoverySections preferences={preferences} stationProps={stationProps} onRadio={onRadio} />
     <div className="rg-home-library"><Music2 size={20} /><p>{tx("Have your own songs? Add them in Library.")}</p>
       <button className="rg-text-link" onClick={onChooseSongs}>{tx("Open library")}{" "}<ArrowRight size={15} /></button></div>
   </div>;

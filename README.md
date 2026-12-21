@@ -4,6 +4,33 @@ A personal music player with an on-device library and Tamil radio. No account,
 subscription, or app-inserted advertisements are required for local playback.
 Radio streams may contain the station's own advertisements.
 
+## Finding and managing music
+
+Home includes a station/artist search and direct **My favourites** and
+**My saved songs** shortcuts. Submitting a search or choosing an artist opens
+Radio at the matching results with the search field focused. Returning listeners
+see a compact artist-preference summary, with favourites, recent stations and
+their own songs ahead of discovery collections.
+
+Radio opens directly on search and station results. Use **All stations** or
+**My favourites** to change the source, and **Cards** or **List** to change the
+layout. The layout is remembered on this device. The favourites filter includes
+saved stations even when they are absent from the current directory results.
+Choosing a category clears an older search; entering a search resets the category
+to All. Result counts, an explicit empty state and **Clear filters** explain what
+is shown and let listeners recover from an empty search.
+
+Heart actions show a confirmation beside the player. Removing a favourite offers
+**Undo**, which remains available until dismissed or replaced by another heart
+action. Undo restores the favourite's position and any saved station pin/order,
+preserving later edits to other stations. These actions leave playback alone.
+
+When the browser reports no network connection, a banner links to songs saved
+on this device. That view shows local audio files, excluding remote radio and
+online tracks, and explains how to add files when empty. The banner clears when
+the browser reports reconnection; it does not stop buffered or local playback.
+Mobile Next controls work in both English and Tamil.
+
 ## Discovering and sharing stations
 
 The For You screen keeps the existing Ilaiyaraaja background photograph and adds

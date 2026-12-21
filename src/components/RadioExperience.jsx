@@ -1,6 +1,6 @@
 import { useI18n } from "./I18n.jsx";
 import React, { useState } from "react";
-import { Play, Pause, Heart, RadioTower, Search, X, Moon, ArrowRight, AudioLines, Loader2, Pin, ArrowUp, ArrowDown, Share2 } from "lucide-react";
+import { Play, Pause, Heart, RadioTower, Search, X, Moon, ArrowRight, AudioLines, Loader2, Pin, ArrowUp, ArrowDown, Share2, LayoutGrid, List } from "lucide-react";
 import { radioQuality } from "../lib/radio.js";
 import { stationVisual } from "../lib/discovery.js";
 import brandMark from "../assets/raagam-mark.svg";
@@ -138,9 +138,8 @@ export function SleepTimer({ minutes, left, onChange }) {
 }
 
 export function RadioHome({ stations, favorites, recent, hero, current, isPlaying, radioPlayback, radioSong, liked, onPlay, onFavorite, onShare, pinnedStations, onPinStation, onMoveStation,
-  query, onQuery, category, onCategory, sort, onSort, busy, message, onRefresh, onOnline }) {
+  query, onQuery, category, onCategory, sort, onSort, onlyFavorites, onOnlyFavorites, layout, onLayout, onResetFilters, busy, message, onRefresh, onOnline }) {
   const { t: tx } = useI18n();
-  const personal = recent.length > 0 || current?.source === "radio";
   return <div className="rg-radio-home">
     <div className="rg-mobile-brand sur-display" aria-label={tx("Raagam — Tamil radio & music")}><img src={brandMark} alt="" />
       <span>{tx("raagam")}<small>{tx("Tamil radio & music")}</small></span></div>
@@ -148,27 +147,6 @@ export function RadioHome({ stations, favorites, recent, hero, current, isPlayin
       <h1 className="sur-heading sur-display">{tx("A little nostalgia. A lot of music.")}</h1></div>
       <button className="sur-btn rg-online-link" onClick={onOnline}><MusicNote />{" "}{tx("Online songs")}{" "}<ArrowRight size={15} /></button>
     </header>
-    <section className="rg-hero" aria-label={tx("Start listening")}>
-      <div className="rg-hero-copy"><span className="rg-live-badge">{tx(current?.id === hero.id && radioPlayback ?
-          <RadioStatus playback={radioPlayback} /> : "RADIO")}</span>
-        <p className="rg-eyebrow">{tx(personal ? "PICK UP WHERE YOU LEFT OFF" : "A GOOD PLACE TO START")}</p>
-        <h2 className="sur-display">{hero.title}</h2>
-        <p>{tx(hero.description || hero.artist || "Your favourite Tamil songs, all day long.")}</p>
-        {current?.id === hero.id && <RadioSongInfo song={radioSong} active={radioPlayback?.phase === "live"} compact />}
-        <div className="rg-hero-actions"><button className="sur-btn primary" onClick={() => onPlay(hero)}>
-          {current?.id === hero.id && isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
-          {tx(current?.id === hero.id && isPlaying ? "Pause radio" : personal ? "Continue listening" : "Start listening")}
-        </button><button className={`rg-favorite ${liked.has(hero.id) ? "is-liked" : ""}`} aria-pressed={liked.has(hero.id)}
-          aria-label={tx(liked.has(hero.id) ? "Remove {station} from favourites" : "Add {station} to favourites", { station: hero.title })}
-          onClick={() => onFavorite(hero)}><Heart size={21} fill={liked.has(hero.id) ? "currentColor" : "none"} /></button>
-          <button className="sur-ctrlbtn" aria-label={tx("Share {station}", { station: hero.title })} onClick={() => onShare(hero)}><Share2 size={20} /></button></div>
-      </div>
-    </section>
-    {favorites.length > 0 && <FavoriteStations stations={favorites} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite, onShare, pinnedStations, onPinStation, onMoveStation }} rail />}
-    {recent.length > 0 && <section className="rg-radio-section" aria-label={tx("Recently played stations")}>
-      <div className="rg-section-heading"><h2>{tx("Recently played")}</h2><span>{tx("Back to a familiar sound")}</span></div>
-      <StationGrid stations={recent.slice(0, 6)} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite, onShare }} rail />
-    </section>}
     <section id="radio-browse" className="rg-radio-section" aria-label={tx("Browse stations")}>
       <div className="rg-section-heading"><h2>{tx("Find your station")}</h2>
         <label className="rg-sort">{tx("Sort")}{" "}<select aria-label={tx("Sort stations")} value={sort} onChange={(e) => onSort(e.target.value)}>
@@ -179,15 +157,28 @@ export function RadioHome({ stations, favorites, recent, hero, current, isPlayin
         placeholder={tx("Station, composer, actor or era…")} value={query} onChange={(e) => onQuery(e.target.value)} />
         {query && <button aria-label={tx("Clear station search")} onClick={() => onQuery("")}><X size={18} /></button>}
       </div>
+      <div className="rg-radio-controls">
+        <div className="rg-radio-scope" role="group" aria-label={tx("Stations to show")}>
+          <button aria-pressed={!onlyFavorites} onClick={() => onOnlyFavorites(false)}>{tx("All stations")}</button>
+          <button aria-pressed={onlyFavorites} onClick={() => onOnlyFavorites(true)}><Heart size={15} />{tx("My favourites")}</button>
+        </div>
+        <div className="rg-radio-layout" role="group" aria-label={tx("Station layout")}>
+          <button aria-pressed={layout === "grid"} aria-label={tx("Card view")} onClick={() => onLayout("grid")}><LayoutGrid size={17} />{tx("Cards")}</button>
+          <button aria-pressed={layout === "list"} aria-label={tx("List view")} onClick={() => onLayout("list")}><List size={17} />{tx("List")}</button>
+        </div>
+      </div>
       <div className="rg-categories" aria-label={tx("Radio categories")}>{CATEGORIES.map(([value, label]) =>
         <button key={value} className={`sur-chip ${category === value ? "active" : ""}`} aria-pressed={category === value}
-        onClick={() => {onCategory(value);if (value === "simbu") onQuery("");}}>{tx(label)}</button>)}</div>
+        onClick={() => {onCategory(value);onQuery("");}}>{tx(label)}</button>)}</div>
       {tx(message && <p className="rg-directory-status" role="status">Featured stations are available. The directory is taking a break.
         <button onClick={onRefresh} disabled={busy}>Try again</button></p>)}
       {busy && <p className="rg-directory-status" role="status">{tx("Finding more stations… You can start listening now.")}</p>}
-      <StationGrid stations={stations} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite, onShare }} />
-      {!stations.length && <div className="rg-empty"><RadioTower size={30} /><p>{tx("No stations match just yet.")}</p>
-        <button className="sur-btn" onClick={() => {onQuery("");onCategory("all");}}>{tx("Show all stations")}</button></div>}
+      <div className="rg-radio-result-summary"><p role="status">{tx(stations.length === 1 ? "1 station" : "{count} stations", { count: stations.length })}</p>
+        {(query || category !== "all" || onlyFavorites) && <button className="rg-text-link" onClick={onResetFilters}>{tx("Clear filters")}</button>}</div>
+      {layout === "list" ? <StationList stations={stations} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite }} /> :
+        <StationGrid stations={stations} {...{ current, isPlaying, radioPlayback, liked, onPlay, onFavorite, onShare, pinnedStations }} />}
+      {!stations.length && <div className="rg-empty"><RadioTower size={30} /><p>{tx(onlyFavorites && !favorites.length ? "Save a station with its heart button to find it here." : "No stations match these filters.")}</p>
+        <button className="sur-btn" onClick={onResetFilters}>{tx("Show all stations")}</button></div>}
       <p className="rg-quality-note">{tx("Original broadcast audio · Quality varies by station · Stations may include ads")}</p>
     </section>
   </div>;

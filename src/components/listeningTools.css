@@ -1,0 +1,45 @@
+.rg-home-shortcuts { margin:0 0 22px; }
+.rg-home-search { display:flex; align-items:center; gap:12px; padding:5px 6px 5px 16px; background:#241b2bd9; border:1px solid #ffffff29; border-radius:14px; }
+.rg-home-search > svg { color:var(--muted); flex-shrink:0; }
+.rg-home-search input { width:100%; min-width:0; min-height:46px; background:transparent; border:0; outline:none; color:var(--text); font:inherit; font-size:13px; }
+.rg-home-search:focus-within { border-color:var(--marigold); }
+.rg-home-search button { display:grid; place-items:center; min-width:44px; min-height:44px; border:0; border-radius:10px; background:#f4bc7920; color:var(--marigold); cursor:pointer; }
+.rg-shortcut-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+.rg-shortcut-actions > button { min-height:44px; font-size:12px; }
+.rg-home-recent { margin-top:26px; }
+.rg-radio-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin:16px 0; }
+.rg-radio-scope,.rg-radio-layout { display:flex; align-items:center; gap:5px; padding:4px; border:1px solid #ffffff20; border-radius:12px; background:#241a2bd9; }
+.rg-radio-scope button,.rg-radio-layout button { display:flex; align-items:center; justify-content:center; gap:7px; min-height:42px; border:0; border-radius:8px; padding:8px 12px; background:transparent; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
+.rg-radio-scope button[aria-pressed=true],.rg-radio-layout button[aria-pressed=true] { color:var(--text); background:#ffffff16; }
+.rg-radio-result-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:12px 0; }
+.rg-radio-result-summary > p { font-size:12px; color:var(--muted); line-height:1.7; margin:0; }
+.rg-radio-result-summary > button { font-size:12px; }
+#radio-browse { scroll-margin-top:20px; }
+.rg-connection-banner { display:flex; align-items:center; flex-wrap:wrap; gap:14px; padding:16px 20px; margin:0 auto 22px; max-width:1140px; border:1px solid #f6c48255; border-radius:14px; background:#382a24e8; }
+.rg-connection-banner > svg { color:#f6c482; flex-shrink:0; }
+.rg-connection-banner > div { flex:1; min-width:150px; }
+.rg-connection-banner strong { font-size:13px; }
+.rg-connection-banner p { font-size:12px; color:#d8c8bb; line-height:1.7; margin:4px 0 0; }
+.rg-connection-banner > button { min-height:44px; font-size:12px; }
+.rg-favorite-feedback { position:fixed; z-index:85; left:50%; bottom:105px; transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100vw - 32px); box-sizing:border-box; padding:12px 10px 12px 16px; background:#33263e; border:1px solid #d3a77066; border-radius:14px; box-shadow:0 12px 45px #0007; }
+.rg-favorite-feedback > svg { color:var(--marigold); flex-shrink:0; }
+.rg-favorite-feedback > div { min-width:0; max-width:300px; }
+.rg-favorite-feedback strong,.rg-favorite-feedback span { display:block; font-size:12px; line-height:1.5; }
+.rg-favorite-feedback span { color:var(--muted); font-size:11px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:300px; margin-top:3px; }
+.rg-favorite-feedback button { flex-shrink:0; min-width:44px; min-height:44px; }
+.rg-undo-favorite { color:var(--marigold); font:inherit; font-size:13px; background:transparent; border:0; cursor:pointer; }
+.rg-picker-collapsed { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0; padding:10px 0; border-top:1px solid #ffffff16; }
+.rg-picker-collapsed > div { min-width:0; }
+.rg-picker-collapsed strong { font-size:12px; display:block; }
+.rg-picker-collapsed p { color:var(--muted); font-size:11px; line-height:1.6; margin:5px 0 0; }
+.rg-picker-collapsed > button { flex-shrink:0; }
+.sur-root select:focus-visible,.sur-root a:focus-visible { outline:2px solid var(--marigold); outline-offset:3px; }
+@media(max-width:720px) {
+  .rg-favorite-feedback { bottom:calc(152px + env(safe-area-inset-bottom)); gap:7px; padding:10px; }
+  .rg-favorite-feedback > svg { display:none; }
+  .rg-favorite-feedback > div { flex:1; }
+  .rg-radio-layout button { padding:8px 10px; }
+  .rg-radio-scope button { padding:8px 10px; }
+  .rg-radio-controls { gap:9px; }
+  .rg-connection-banner { padding:14px; gap:10px; }
+}

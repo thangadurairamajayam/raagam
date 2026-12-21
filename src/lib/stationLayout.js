@@ -23,6 +23,21 @@ export function forgetStation(layout, id) {
   const next = sanitizeStationLayout(layout);
   return { order: next.order.filter(value => value !== id), pinned: next.pinned.filter(value => value !== id) };
 }
+
+// Undo just this removal; keep any newer ordering and pin changes to others.
+export function restoreStation(layout, previous, id) {
+  const next = sanitizeStationLayout(layout);
+  const saved = sanitizeStationLayout(previous);
+  if (saved.pinned.includes(id) && !next.pinned.includes(id)) next.pinned.push(id);
+  if (!next.order.includes(id) && saved.order.includes(id)) {
+    const position = saved.order.indexOf(id);
+    const following = saved.order.slice(position + 1).find(key => next.order.includes(key));
+    const preceding = saved.order.slice(0, position).reverse().find(key => next.order.includes(key));
+    const index = following ? next.order.indexOf(following) : preceding ? next.order.indexOf(preceding) + 1 : next.order.length;
+    next.order.splice(index, 0, id);
+  }
+  return next;
+}
 export function moveStation(stations, layout, id, delta) {
   const next = sanitizeStationLayout(layout);
   const ordered = orderStations(stations, next);

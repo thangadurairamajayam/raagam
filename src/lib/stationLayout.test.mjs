@@ -1,7 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { orderStations, toggleStationPin, moveStation, forgetStation, loadStationLayout, saveStationLayout } from "./stationLayout.js";
+import { orderStations, toggleStationPin, moveStation, forgetStation, restoreStation, loadStationLayout, saveStationLayout } from "./stationLayout.js";
 const stations = ["a", "b", "c", "d"].map(id => ({ id }));
+test("undo restores the removed station without overwriting newer changes to other pins or order", () => {
+  const original = { order: ["a", "b", "c"], pinned: ["b"] };
+  const removed = forgetStation(original, "b");
+  const restored = restoreStation(removed, original, "b");
+  assert.deepEqual(restored, original);
+  const newer = { order: ["c", "a", "d"], pinned: ["d"] };
+  const merged = restoreStation(newer, original, "b");
+  assert.deepEqual(merged, { order: ["b", "c", "a", "d"], pinned: ["d", "b"] });
+  assert.deepEqual(newer, { order: ["c", "a", "d"], pinned: ["d"] });
+  assert.deepEqual(restoreStation(merged, original, "b"), merged, "repeated undo cannot duplicate pins or order");
+});
 test("pins and custom order survive storage while new favourites remain visible", () => {
   const data = new Map();
   globalThis.localStorage = { getItem: k => data.get(k), setItem: (k,v) => data.set(k,v) };

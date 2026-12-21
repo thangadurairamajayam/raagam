@@ -19,6 +19,16 @@ test("listening preferences preserve false and zero values and validate damaged 
   assert.deepEqual(loadTaste(), { a: "hidden", b: "more", c: "less" });
 });
 
+test("radio list view persists and invalid or older view settings recover to cards", () => {
+  savePreferences({ radioLayout: "list", theme: "ilayaraja" });
+  assert.equal(loadPreferences().radioLayout, "list");
+  assert.equal(loadPreferences().theme, "ilayaraja");
+  savePreferences({ radioLayout: "unknown" });
+  assert.equal(loadPreferences().radioLayout, "grid");
+  savePreferences({});
+  assert.equal(loadPreferences().radioLayout, "grid");
+});
+
 test("personal queues exclude stations, podcasts, unavailable local files and duplicates", () => {
   const local = { id: "local:old", fileKey: "file", source: "local", src: null };
   const reconnected = { ...local, id: "local:new", src: "blob:available" };

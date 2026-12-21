@@ -10,6 +10,10 @@ export function SoundPicker({ preferences, onChange, settings = false }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const expanded = settings || editing || !preferences.soundSetupDone;
+  if (!expanded) return <section className="rg-picker-collapsed" aria-label={t("Your artists and eras")}>
+    <div><strong>{t("Your artists and eras")}</strong><p>{preferences.sounds.length ? SOUND_CHOICES.filter(choice => preferences.sounds.includes(choice.key)).map(choice => t(choice.label)).join(" · ") : t("Choose a few favourites for a more personal home.")}</p></div>
+    <button className="rg-text-link" onClick={() => setEditing(true)}>{t("Edit choices")}<ArrowRight size={15} /></button>
+  </section>;
   return <section className={`rg-sound-picker ${expanded ? "is-expanded" : ""}`} aria-label={t("Your artists and eras")}>
     <div className="rg-section-heading"><div><p className="rg-eyebrow">{t("A LITTLE MORE YOU")}</p><h2>{t(expanded ? "Pick your sound" : "Your artists and eras")}</h2></div>
       {!expanded && <button className="rg-text-link" onClick={() => setEditing(true)}>{t("Edit choices")}<ArrowRight size={15} /></button>}</div>
@@ -39,7 +43,7 @@ export function DiscoveryHero({ station, stationProps, name, hasHistory }) {
         {active && <RadioSongInfo song={stationProps.radioSong} active={stationProps.radioPlayback.phase === "live"} compact />}</div>
       <div className="rg-discovery-actions"><button className="sur-btn primary" onClick={() => stationProps.onPlay(station)} aria-label={t(playing ? "Pause {station}" : "Play {station}", { station: station.title })}>
         {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}{t(playing ? "Pause" : hasHistory ? "Continue listening" : "Start listening")}</button>
-        <button className={`rg-favorite ${stationProps.liked.has(station.id) ? "is-liked" : ""}`} aria-pressed={stationProps.liked.has(station.id)} aria-label={t("Favourite {station}", { station: station.title })} onClick={() => stationProps.onFavorite(station)}><Heart size={21} fill={stationProps.liked.has(station.id) ? "currentColor" : "none"} /></button>
+        <button className={`rg-favorite ${stationProps.liked.has(station.id) ? "is-liked" : ""}`} aria-pressed={stationProps.liked.has(station.id)} aria-label={t(stationProps.liked.has(station.id) ? "Remove {station} from favourites" : "Add {station} to favourites", { station: station.title })} onClick={() => stationProps.onFavorite(station)}><Heart size={21} fill={stationProps.liked.has(station.id) ? "currentColor" : "none"} /></button>
         <button className="sur-ctrlbtn" aria-label={t("Share {station}", { station: station.title })} onClick={() => stationProps.onShare(station)}><Share2 size={20} /></button></div>
     </div>
     <div className="rg-discovery-art"><span className="rg-hero-orbit" /><StationArtwork key={station.id} station={station} large playing={active && stationProps.radioPlayback.phase === "live"} /><span className="rg-hero-art-note">{t("FIND YOUR FREQUENCY")}</span></div>

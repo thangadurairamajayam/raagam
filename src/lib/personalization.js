@@ -7,6 +7,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   name: "", start: "for-you", theme: "ilayaraja", largeText: false, language: "en",
   shuffle: true, repeat: "off", keepPlaying: true, mixMode: "favourites", volume: .8,
   sounds: [], soundSetupDone: false,
+  radioLayout: "grid",
 });
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
@@ -22,6 +23,7 @@ export function sanitizePreferences(value) {
     language: choice(p.language, ["en", "ta"], "en"),
     sounds: sanitizeSounds(p.sounds),
     soundSetupDone: p.soundSetupDone === true,
+    radioLayout: choice(p.radioLayout, ["grid", "list"], "grid"),
     shuffle: typeof p.shuffle === "boolean" ? p.shuffle : DEFAULT_PREFERENCES.shuffle,
     repeat: choice(p.repeat, ["off", "all", "one"], "off"),
     keepPlaying: typeof p.keepPlaying === "boolean" ? p.keepPlaying : true,
