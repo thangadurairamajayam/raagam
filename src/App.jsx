@@ -1170,7 +1170,6 @@ export default function SurMusicPlayer() {
     if (isReligiousRadio(list[index])) {setError("Religious radio stations are unavailable in Raagam.");return;}
     const track = resolveTrack(list[index], tracks);
     if (!track) {setError("Add this song again to play it. It is not saved on this device.");return;}
-    setDownloadPlaybackSource(null);
     pendingSeek.current = null;
     const choices = list.map((entry, originalIndex) => ({ track: resolveTrack(entry, tracks) || entry, originalIndex }))
       .filter(({ track: entry }) => !isReligiousRadio(entry));
