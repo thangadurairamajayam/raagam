@@ -1,12 +1,11 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback, createContext, useContext } from "react";
-import { Play, Pause, SkipBack, SkipForward, Heart, Search, Home, Volume2, VolumeX, Music2, Disc3, UserRound, Tags, FolderPlus, Globe, Loader2, ArrowLeft, ShieldCheck, ShieldAlert, Clapperboard, RadioTower, Shuffle, Repeat, Repeat1, ListMusic, Plus, Trash2, ListPlus, Share2, Download, History, Moon, Mic, Rss, ChevronDown, ChevronUp, Server, KeyRound, LogOut, MoreHorizontal, Settings2 } from "lucide-react";
+import { Play, Pause, SkipBack, SkipForward, Heart, Search, Home, Volume2, VolumeX, Music2, Disc3, UserRound, Tags, FolderPlus, Globe, Loader2, ArrowLeft, ShieldCheck, Clapperboard, RadioTower, Shuffle, Repeat, Repeat1, ListMusic, Plus, Trash2, ListPlus, Share2, Download, History, Moon, Mic, Rss, ChevronDown, ChevronUp, Server, KeyRound, LogOut, MoreHorizontal, Settings2 } from "lucide-react";
 
 import { pickLocalFiles, buildLocalTracks } from "./lib/localLibrary.js";
 import {
   supportsPersistentFolder, pickFolder, getFolderHandle, clearFolderHandle,
   ensureReadPermission, filesFromHandle } from
 "./lib/fileStore.js";
-import { searchArchive, loadArchiveAlbum, countArchive, CATEGORIES } from "./lib/archive.js";
 import { searchStations, featuredStations, filterStations, radioQuality, radioStreamSources, stepRadioStation, isReligiousRadio } from "./lib/radio.js";
 import { recoverRadio, radioPlaybackState, radioCodecError } from "./lib/radioPlayback.js";
 import {
@@ -23,7 +22,6 @@ import {
 import { lookupCover } from "./lib/coverArt.js";
 import { fetchLyrics, activeLineAt } from "./lib/lyrics.js";
 import { dominantColour } from "./lib/colour.js";
-import { ACTOR_NAMES } from "./lib/metadata.js";
 import { saveDeviceTracks, loadDeviceTracks, removeDeviceTrack, releaseDeviceTracks } from "./lib/deviceLibrary.js";
 import {
   loadRecent, pushRecent, clearRecent, saveResume, loadResume, clearResume } from
@@ -33,7 +31,7 @@ import {
 "./lib/nativeAudio.js";
 import { buildLibrary, searchTracks, searchEverything } from "./lib/grouping.js";
 
-import { storedTrack, resolveTrack, loadQueue, saveQueue, loadFavorites, saveFavorites,
+import { storedTrack, resolveTrack, mergeLibraryTracks, loadQueue, saveQueue, loadFavorites, saveFavorites,
 removeQueueTrack, moveQueueTrack } from "./lib/playerState.js";
 
 import { RadioHome, StationGrid, StationList, StationArtwork, SleepTimer, RadioStatus, PlaybackError, RadioSongInfo, FavoriteStations } from "./components/RadioExperience.jsx";
@@ -42,7 +40,8 @@ import { createTranslator } from "./lib/i18n.js";
 import { loadStationLayout, saveStationLayout, orderStations, toggleStationPin, moveStation, forgetStation, restoreStation } from "./lib/stationLayout.js";
 import { ConnectionBanner, FavoriteFeedback } from "./components/ListeningTools.jsx";
 import { useRadioMetadata } from "./lib/useRadioMetadata.js";
-import OnlineMusic from "./components/OnlineMusic.jsx";
+import OnlineMusic, { MusicCredits } from "./components/OnlineMusic.jsx";
+import { downloadIndependentSong } from "./lib/independentMusic.js";
 import listeningScene from "./assets/ilayaraja-music-nature-v3-reference-bw.jpg";
 import brandMark from "./assets/raagam-mark.svg";
 import { PersonalHome, ListeningPreferences } from "./components/PersonalExperience.jsx";
@@ -520,13 +519,6 @@ export default function SurMusicPlayer() {
   const [scan, setScan] = useState(null);
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [savedFolder, setSavedFolder] = useState(null);
-  const [discoverQuery, setDiscoverQuery] = useState("");
-  const [discoverResults, setDiscoverResults] = useState([]);
-  const [discoverBusy, setDiscoverBusy] = useState(false);
-  const [discoverCategory, setDiscoverCategory] = useState("all");
-  // Default to licence-verified results; opting out is a deliberate act.
-  const [freeOnly, setFreeOnly] = useState(true);
-  const [hiddenByLicence, setHiddenByLicence] = useState(0);
   const [radioStations, setRadioStations] = useState(featuredStations);
   const [radioQuery, setRadioQuery] = useState("");
   const [radioCategory, setRadioCategory] = useState("all");
@@ -585,9 +577,20 @@ export default function SurMusicPlayer() {
   const shuffleHistory = useRef([]);
   const nativeHandlers = useRef({});
   const audioRef = useRef(null);
+  const offlineController = useRef(null);
+  const [offlineDownload, setOfflineDownload] = useState(null);
+  const [downloadPlaybackSource, setDownloadPlaybackSource] = useState(null);
 
   const currentEntry = currentIndex !== null ? queue[currentIndex] : null;
-  const current = resolveTrack(currentEntry, tracks) || currentEntry;
+  const resolvedCurrent = resolveTrack(currentEntry, tracks) || currentEntry;
+  // Saving the song being heard must not reload its audio mid-playback. The
+  // saved copy is used the next time it is selected, and after app reload.
+  const current = downloadPlaybackSource?.id === currentEntry?.id && resolvedCurrent
+    ? { ...resolvedCurrent, src: downloadPlaybackSource.src } : resolvedCurrent;
+  useEffect(() => {
+    if (downloadPlaybackSource && downloadPlaybackSource.id !== currentEntry?.id) setDownloadPlaybackSource(null);
+  }, [currentEntry?.id, downloadPlaybackSource]);
+  useEffect(() => () => offlineController.current?.controller.abort(), []);
   const audioPlaying = playingTrack?.id === current?.id && playingTrack?.src === current?.src;
   const radioSong = useRadioMetadata(current, Boolean(current?.live && isPlaying && audioPlaying && !buffering));
   const browserUnsupported = Boolean(current && unsupportedTrackId === current.id);
@@ -834,10 +837,33 @@ export default function SurMusicPlayer() {
   }, [current?.id, duration, Math.floor(currentTime)]);
 
   function addTracks(incoming) {
-    setTracks((prev) => {
-      const seen = new Set(prev.map((t) => t.id));
-      return [...prev, ...incoming.filter((t) => !seen.has(t.id))];
-    });
+    setTracks(prev => mergeLibraryTracks(prev, incoming));
+  }
+
+  async function saveFreeSong(song) {
+    if (offlineController.current || tracks.some(track => track.id === song.id && track.source === "local")) return;
+    const controller = new AbortController();
+    const job = { controller, phase: "downloading" };offlineController.current = job;
+    const timeout = setTimeout(() => controller.abort(), 180000);
+    setOfflineDownload({ id: song.id, title: song.title, status: "downloading", received: 0, total: song.size || 0 });
+    try {
+      const { file, track } = await downloadIndependentSong(song, { signal: controller.signal,
+        onProgress: progress => setOfflineDownload(old => ({ ...old, ...progress })) });
+      if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+      clearTimeout(timeout);job.phase = "saving";
+      setOfflineDownload(old => ({ ...old, status: "saving" }));
+      const metadata = { ...track, source: "local", onlineSrc: track.src, src: null, savedAt: Date.now() };
+      await saveDeviceTracks([file], [metadata]);
+      const active = playbackState.current;
+      if (active?.id === track.id && active.src) setDownloadPlaybackSource({ id: track.id, src: active.src });
+      addTracks([{ ...metadata, src: URL.createObjectURL(file) }]);
+      setOfflineDownload({ id: track.id, title: track.title, status: "done" });
+      navigator.storage?.persist?.().catch(() => {});
+    } catch (error) {
+      setOfflineDownload({ id: song.id, title: song.title, status: error.name === "AbortError" ? "cancelled" : "error",
+        error: error.name === "QuotaExceededError" ? "Not enough device storage. Remove some saved songs and try again." :
+          error.message === "Failed to fetch" ? "Couldn’t download this song. Check your connection and try again." : error.message });
+    } finally { clearTimeout(timeout);if (offlineController.current === job) offlineController.current = null; }
   }
 
   async function rememberLocal(files, parsed) {
@@ -868,9 +894,10 @@ export default function SurMusicPlayer() {
     try {
       await removeDeviceTrack(track.id);
       if (current?.id === track.id) setIsPlaying(false);
+      if (downloadPlaybackSource?.id === track.id) setDownloadPlaybackSource(null);
       setTracks((old) => old.filter((t) => t.id !== track.id));
       setQueue((old) => old.map((t) => t.id === track.id ? storedTrack(t) : t));
-      setNotice("Removed from this device library. Your original file is unchanged.");
+      setNotice(track.provider === "blocsonic" ? "Offline copy removed. You can still find this song in Free music." : "Removed from this device library. Your original file is unchanged.");
       releaseDeviceTracks([track]);
     } catch {setError("Could not remove the saved song. Please try again.");}
   }
@@ -927,50 +954,6 @@ export default function SurMusicPlayer() {
     if (!supportsPersistentFolder()) return;
     getFolderHandle().then((handle) => handle && setSavedFolder(handle));
   }, []);
-
-  const runDiscover = useCallback(async (q, category, onlyFree) => {
-    setDiscoverBusy(true);
-    setError("");
-    setHiddenByLicence(0);
-    try {
-      const results = await searchArchive({ query: q, category, freeOnly: onlyFree });
-      setDiscoverResults(results);
-      // An empty licence-filtered result is usually the filter, not the archive.
-      if (onlyFree && results.length === 0) {
-        setHiddenByLicence(await countArchive({ query: q, category, freeOnly: false }));
-      }
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setDiscoverBusy(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (view === "discover") runDiscover(discoverQuery, discoverCategory, freeOnly);
-  }, [view, discoverCategory, freeOnly]);
-
-  async function openArchiveItem(item) {
-    setDiscoverBusy(true);
-    setError("");
-    try {
-      const albumTracks = await loadArchiveAlbum(item);
-      if (!albumTracks.length) {
-        setError(`"${item.title}" has no playable audio files.`);
-        return;
-      }
-      addTracks(albumTracks);
-      setQueue(albumTracks);
-      setCurrentIndex(0);
-      setIsPlaying(true);
-      setSelected({ kind: "album", name: albumTracks[0].album });
-      setView("albums");
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setDiscoverBusy(false);
-    }
-  }
 
   const runRadio = useCallback(async (q) => {
     radioSearch.current?.abort();
@@ -1228,6 +1211,7 @@ export default function SurMusicPlayer() {
     if (isReligiousRadio(list[index])) {setError("Religious radio stations are unavailable in Raagam.");return;}
     const track = resolveTrack(list[index], tracks);
     if (!track) {setError("Add this song again to play it. It is not saved on this device.");return;}
+    setDownloadPlaybackSource(null);
     pendingSeek.current = null;
     const choices = list.map((entry, originalIndex) => ({ track: resolveTrack(entry, tracks) || entry, originalIndex }))
       .filter(({ track: entry }) => !isReligiousRadio(entry));
@@ -1475,6 +1459,7 @@ export default function SurMusicPlayer() {
   const visibleStations = useMemo(() => filterStations(radioOnlyFavorites ? favoriteStations : radioStations,
     { query: radioQuery, category: radioCategory, sort: radioSort }), [radioOnlyFavorites, favoriteStations, radioStations, radioQuery, radioCategory, radioSort]);
   const favoriteSongs = likedTracks.filter((t) => t.source !== "radio");
+  const savedIndependentIds = useMemo(() => new Set(tracks.filter(track => track.source === "local" && track.provider === "blocsonic").map(track => track.id)), [tracks]);
   const personalFavorites = useMemo(() => playableSongs(favorites, tracks, taste), [favorites, tracks, taste]);
   const personalMix = useMemo(() => buildPersonalMix({ library: tracks, favorites, recent, taste, mode: preferences.mixMode }),
   [tracks, favorites, recent, taste, preferences.mixMode]);
@@ -1543,7 +1528,7 @@ export default function SurMusicPlayer() {
             <Icon size={18} /><span>{tx(label)}</span>
           </button>)}
           <button className={`sur-navbtn ${view === "online" ? "active" : ""}`} aria-current={view === "online" ? "page" : undefined}
-              onClick={() => setView("online")}><Globe size={18} /><span>{tx("Online songs")}</span></button>
+              onClick={() => setView("online")}><Globe size={18} /><span>{tx("Free music")}</span></button>
         </nav>
         <nav className="sur-nav sur-nav-foot">
           <button className={`sur-navbtn ${view === "preferences" ? "active" : ""}`} onClick={() => setView("preferences")}><Settings2 size={18} /><span>{tx("Make it yours")}</span></button>
@@ -1591,7 +1576,7 @@ export default function SurMusicPlayer() {
             collections={songCollections} recentSongs={recentSongs} current={current} isPlaying={isPlaying}
             heroStation={heroStation} favoriteStations={favoriteStations} recentStations={recentStations} stationProps={stationProps}
             busy={libraryLoading || Boolean(scan)} onPlayMix={playPersonalMix}
-            onChooseSongs={() => setView("library")} onRadio={openRadioFor} onFavorites={() => setView("liked")} onSavedSongs={() => setView("saved-songs")} onSettings={() => setView("preferences")}
+            onChooseSongs={() => setView("library")} onFreeMusic={() => setView("online")} onRadio={openRadioFor} onFavorites={() => setView("liked")} onSavedSongs={() => setView("saved-songs")} onSettings={() => setView("preferences")}
             continueTrack={continueSong} onContinue={() => {
               if (current?.id === continueSong?.id) setIsPlaying(true);else continueListening();
             }} renderSongs={(songs) => <TrackList tracks={songs} onPlay={(index) => playFrom(songs, index)} currentId={current?.id}
@@ -1619,8 +1604,8 @@ export default function SurMusicPlayer() {
           <div className="sur-sources">
             {[["All songs", "songs", Music2], ["Favourites", "liked", Heart], ["Albums", "albums", Disc3], ["Playlists", "playlists", ListMusic],
                 ["Up next", "queue", ListPlus], ["Music directors", "directors", UserRound], ["Actors", "actors", Clapperboard],
-                ["Genres", "genres", Tags], ["Free music", "discover", Globe],
-                ["Tamil radio", "radio", RadioTower], ["Online songs", "online", Globe], ["Podcasts", "podcasts", Mic], ["My server", "server", Server]].map(([label, target, Icon]) =>
+                ["Genres", "genres", Tags], ["Free music", "online", Globe],
+                ["Tamil radio", "radio", RadioTower], ["Podcasts", "podcasts", Mic], ["My server", "server", Server]].map(([label, target, Icon]) =>
                 <button key={target} className="sur-source" onClick={() => {
                   setView(target);setSelected(null);setActivePlaylist(null);setOpenShow(null);
                 }}><Icon size={22} /><span className="t">{tx(label)}</span></button>)}
@@ -1793,12 +1778,10 @@ export default function SurMusicPlayer() {
                     <button
                     className="sur-btn"
                     onClick={() => {
-                      setDiscoverQuery(activeCollection.name);
-                      setView("discover");
-                      runDiscover(activeCollection.name, "all", freeOnly);
+                      setView("online");
                     }}>
 
-                      <Globe size={16} />{" "}{tx("Look in Discover")}
+                      <Globe size={16} />{" "}{tx("Browse free music")}
                   </button>
                   </div>
                 </> :
@@ -1862,7 +1845,7 @@ export default function SurMusicPlayer() {
             {query.trim() === "" &&
               <p className="sur-empty">{tx("Find a station, a song or an artist. Explore the online catalogue for more music.")}</p>
               }
-            <button className="sur-btn" onClick={() => setView("online")}><Globe size={16} />{" "}{tx("Search online songs")}</button>
+            <button className="sur-btn" onClick={() => setView("online")}><Globe size={16} />{" "}{tx("Browse free music")}</button>
             {searchedStations.length > 0 && <section className="rg-radio-section" aria-label={tx("Station search results")}>
               <h2>{tx("Radio stations")}</h2><StationGrid stations={searchedStations} {...stationProps} />
             </section>}
@@ -1903,107 +1886,16 @@ export default function SurMusicPlayer() {
           </>
             }
 
-        {view === "discover" &&
-            <>
-            <h1 className="sur-heading sur-display">{tx("Discover")}</h1>
-            <p className="sur-subtext">{tx("Free Tamil audio hosted publicly on the Internet Archive.")}</p>
-            <div className="sur-actions">
-              <div className="sur-searchwrap">
-                <Search size={15} />
-                <input
-                    placeholder={tx("Try a singer, film, or music director")}
-                    value={discoverQuery}
-                    onChange={(e) => setDiscoverQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && runDiscover(discoverQuery, discoverCategory, freeOnly)} />
-
-              </div>
-              <button className="sur-btn" onClick={() => runDiscover(discoverQuery, discoverCategory, freeOnly)} disabled={discoverBusy}>
-                {discoverBusy ? <Loader2 size={16} className="sur-spin-icon" /> : <Search size={16} />}{" "}{tx("Search")}
-                </button>
-              <button
-                  className={`sur-btn ${freeOnly ? "primary" : "warn"}`}
-                  onClick={() => setFreeOnly((v) => !v)}
-                  title={tx("Only items carrying an explicit Creative Commons or public-domain licence")}>
-
-                {freeOnly ? <ShieldCheck size={16} /> : <ShieldAlert size={16} />}
-                {tx(freeOnly ? "Free-licensed only" : "Unverified uploads")}
-              </button>
-            </div>
-            <div className="sur-chips">
-              {CATEGORIES.map((c) =>
-                <button
-                  key={c.id}
-                  className={`sur-chip ${discoverCategory === c.id ? "active" : ""}`}
-                  onClick={() => setDiscoverCategory(c.id)}>
-
-                  {tx(c.label)}
-                </button>
-                )}
-            </div>
-            <p className="sur-chips-label">{tx("Search by actor")}</p>
-            <div className="sur-chips">
-              {ACTOR_NAMES.map((name) =>
-                <button
-                  key={name}
-                  className={`sur-chip ${discoverQuery === name ? "active" : ""}`}
-                  onClick={() => {setDiscoverQuery(name);runDiscover(name, discoverCategory, freeOnly);}}>
-
-                  {name}
-                </button>
-                )}
-            </div>
-            <p className="sur-chips-label">{tx("By era")}</p>
-            <div className="sur-chips">
-              {["1980s", "1990s", "2000s", "2010s"].map((era) =>
-                <button
-                  key={era}
-                  className={`sur-chip ${discoverQuery === era ? "active" : ""}`}
-                  onClick={() => {setDiscoverQuery(era);runDiscover(era, discoverCategory, freeOnly);}}>
-
-                  {era}
-                </button>
-                )}
-            </div>
-            <p className={`sur-note ${freeOnly ? "" : "sur-warn"}`}>
-              {tx(freeOnly ?
-                "Showing only uploads with an explicit Creative Commons or public-domain licence — safe to keep and share. Commercial film music is licensed, so film albums, BGM and OST are almost empty here." :
-                "Warning: these are unverified user uploads. Most commercial Tamil film music on archive.org was posted without permission — playing or sharing it carries the copyright risk you asked to avoid. Switch back to “Free-licensed only”.")}
-            </p>
-            {discoverBusy && !discoverResults.length && <p className="sur-progress">{tx("Searching…")}</p>}
-            {!discoverBusy && !discoverResults.length && hiddenByLicence > 0 &&
-              <div className="sur-empty">
-                <p>{tx("Nothing free-licensed matches, but")}{" "}
-                  <strong>{hiddenByLicence}</strong>{" "}{tx("unverified upload")}
-                  {tx(hiddenByLicence === 1 ? "" : "s")}{" "}{tx("do.")}
-                </p>
-                <p className="sur-note" style={{ margin: "8px 0 0" }}>{tx("Those are commercial recordings posted without a licence — the copyright risk you asked to avoid.")}
-
-
-                </p>
-                <button className="sur-btn warn" style={{ marginTop: 12 }} onClick={() => setFreeOnly(false)}>
-                  <ShieldAlert size={16} />{" "}{tx("Show them anyway")}
-                </button>
-              </div>
-              }
-            {!discoverBusy && !discoverResults.length && hiddenByLicence === 0 &&
-              <p className="sur-empty">{tx("No results — try another category or search.")}</p>
-              }
-            <CollectionGrid
-                items={discoverResults.map((r) => ({ ...r, subtitle: r.licence || r.creator || r.genre }))}
-                icon={Disc3}
-                onOpen={openArchiveItem} />
-
-          </>
-            }
-
         {view === "radio" && <RadioHome stations={visibleStations} favorites={favoriteStations} recent={recentStations}
             hero={heroStation} {...stationProps} query={radioQuery} onQuery={value => {setRadioQuery(value);if (value.trim()) setRadioCategory("all");}}
             category={radioCategory} onCategory={setRadioCategory} sort={radioSort} onSort={setRadioSort}
             onlyFavorites={radioOnlyFavorites} onOnlyFavorites={setRadioOnlyFavorites} layout={preferences.radioLayout} onLayout={radioLayout => updatePreferences({ radioLayout })} onResetFilters={resetRadioFilters}
             busy={radioBusy} message={radioMessage} onRefresh={() => runRadio("")} onOnline={() => setView("online")} />}
 
-        {view === "online" && <OnlineMusic initialQuery={query} current={current} isPlaying={isPlaying} onPause={() => setIsPlaying(false)}
-            onRadio={openRadioFor}
+        {view === "online" && <OnlineMusic current={current} isPlaying={isPlaying} onPause={() => setIsPlaying(false)}
+            liked={liked} onFavorite={song => toggleLike(song.id, song)} onAdd={setAddingTrack} onQueue={song => {addTracks([song]);enqueue(song);}}
+            onSave={saveFreeSong} onCancelSave={() => {if (offlineController.current?.phase === "downloading") offlineController.current.controller.abort();}}
+            savedIds={savedIndependentIds} download={offlineDownload} onSavedSongs={() => setView("saved-songs")}
             onPlay={(songs, index) => {addTracks(songs);playFrom(songs, index);}} />}
 
         {view === "server" &&
@@ -2369,6 +2261,7 @@ export default function SurMusicPlayer() {
               {current.live && radioSong?.film && <p className="sur-now-artist">{tx("Film:")} {radioSong.film}</p>}
               {current.live && !radioSong && radioPlayback.phase === "live" && <p className="rg-song-unavailable">{tx("Song details aren’t shared by this station right now.")}</p>}
               {current.live && <button className="rg-now-share" onClick={() => setSharingStation(current)}><Share2 size={16} />{tx("Share station")}</button>}
+              {!current.live && <MusicCredits song={current} />}
               {current.album && current.album !== current.title &&
                 <p className="sur-now-album">
                   {tx(current.live ? `Live radio · ${radioQuality(current)}` : current.album)}

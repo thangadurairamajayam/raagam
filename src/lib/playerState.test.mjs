@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { storedTrack, resolveTrack, loadQueue, saveQueue, loadFavorites, saveFavorites,
+import { storedTrack, resolveTrack, mergeLibraryTracks, loadQueue, saveQueue, loadFavorites, saveFavorites,
   removeQueueTrack, moveQueueTrack } from "./playerState.js";
 import { savePlaylists, loadPlaylists, importPlaylistFile } from "./playlists.js";
 import { loadRecent, pushRecent } from "./history.js";
@@ -13,6 +13,17 @@ globalThis.localStorage = {
 const local = { id: "local:Album/song.mp3:128:99", filePath: "Album/song.mp3", fileKey: "Album/song.mp3:128:99",
   source: "local", title: "Song", src: "blob:audio", cover: "blob:cover" };
 const remote = { id: "archive:1", source: "archive", title: "Stream", src: "https://example.org/song.mp3" };
+
+test("downloaded music replaces stale streams after reload while retaining playlist and favourite IDs", () => {
+  const saved = { ...remote, source: "local", src: "blob:saved", licenceUrl: "https://creativecommons.org/licenses/by/4.0/", pageUrl: "https://archive.org/details/example" };
+  const library = mergeLibraryTracks([remote], [saved]);
+  assert.deepEqual(library, [saved]);
+  assert.equal(resolveTrack(remote, library), saved);
+  assert.deepEqual(mergeLibraryTracks(library,[remote]),[saved]);
+  assert.equal(storedTrack(saved).src,null);
+  assert.equal(storedTrack(saved).licenceUrl,saved.licenceUrl);
+  assert.equal(storedTrack(saved).id,remote.id);
+});
 
 test("old religious stations disappear from saved lists without losing music or queue selection", async () => {
   const religious = { id: "radio:old", source: "radio", title: "Tamil Catholic Radio", live: true, src: "https://radio.example/live" };

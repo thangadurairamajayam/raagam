@@ -18,6 +18,17 @@ export function storedTrack(track) {
   return copy;
 }
 
+// Saved songs keep their stream IDs; an online search must not replace a local
+// copy, and restored downloads must replace stale remote entries after reload.
+export function mergeLibraryTracks(existing, incoming) {
+  const tracks = new Map(existing.map(track => [track.id, track]));
+  for (const track of incoming) {
+    const current = tracks.get(track.id);
+    if (!current || (track.source === "local" && current.source !== "local")) tracks.set(track.id, track);
+  }
+  return [...tracks.values()];
+}
+
 export function resolveTrack(entry, library) {
   if (!entry || isReligiousRadio(entry)) return null;
   const found = library.find((track) => track.id === entry.id ||

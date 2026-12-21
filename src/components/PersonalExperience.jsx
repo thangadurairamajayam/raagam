@@ -1,6 +1,6 @@
 import { useI18n } from "./I18n.jsx";
 import React from "react";
-import { Heart, Play, Settings2, ArrowRight, Music2, RotateCcw, Sparkles } from "lucide-react";
+import { Heart, Play, Settings2, ArrowRight, Music2, RotateCcw, Sparkles, Headphones } from "lucide-react";
 import { FavoriteStations, StationGrid } from "./RadioExperience.jsx";
 import { HomeShortcuts } from "./ListeningTools.jsx";
 import brandMark from "../assets/raagam-mark.svg";
@@ -9,7 +9,7 @@ import { DiscoveryHero, DiscoverySections, SoundPicker } from "./DiscoveryExperi
 
 export function PersonalHome({ preferences, onPreferences, mix, favoriteCount, collections, hiddenOnly,
   recentSongs, renderSongs, current, isPlaying, heroStation, favoriteStations, recentStations,
-  stationProps, busy, onPlayMix, onChooseSongs, onRadio, onFavorites, onSavedSongs, onSettings, onContinue, continueTrack }) {
+  stationProps, busy, onPlayMix, onChooseSongs, onFreeMusic, onRadio, onFavorites, onSavedSongs, onSettings, onContinue, continueTrack }) {
   const { t: tx } = useI18n();
   const discovery = preferences.mixMode === "discovery";
   const mixTitle = discovery ? "Play my mix" : "Play my favourites";
@@ -21,6 +21,9 @@ export function PersonalHome({ preferences, onPreferences, mix, favoriteCount, c
       <button className="sur-btn" aria-label={tx("Listening preferences")} onClick={onSettings}><Settings2 size={18} /><span>{tx("Make it yours")}</span></button>
     </header>
     <HomeShortcuts onRadio={onRadio} onFavorites={onFavorites} onLibrary={onSavedSongs} />
+    <section className="rg-free-callout" aria-label={tx("Build your music collection")}><Headphones size={26} />
+      <div><h2>{tx("No music files? Start your free collection.")}</h2><p>{tx("Choose independent songs, make playlists and save music for offline listening.")}</p></div>
+      <button className="sur-btn primary" onClick={onFreeMusic}>{tx("Browse free music")}<ArrowRight size={16} /></button></section>
     <DiscoveryHero station={heroStation} stationProps={stationProps} name={preferences.name} hasHistory={hasRadioHistory} />
     <SoundPicker preferences={preferences} onChange={onPreferences} />
 
@@ -93,6 +96,7 @@ export function ListeningPreferences({ preferences, onChange, onBack, onReset, t
         onChange={(e) => onChange({ name: e.target.value })} /></label>
       <label>{tx("Open Raagam on")}<select aria-label={tx("Starting screen")} value={preferences.start} onChange={(e) => onChange({ start: e.target.value })}>
         <option value="for-you">{tx("For You")}</option><option value="radio">{tx("Radio")}</option><option value="liked">{tx("Favourites")}</option><option value="library">{tx("Library")}</option>
+        <option value="online">{tx("Free music")}</option>
       </select></label>
       <label>{tx("Background")}<select aria-label={tx("Background")} value={preferences.theme} onChange={(e) => onChange({ theme: e.target.value })}>
         <option value="ilayaraja">{tx("Ilaiyaraaja")}</option><option value="nature">{tx("Nature")}</option><option value="dark">{tx("Plain dark")}</option>

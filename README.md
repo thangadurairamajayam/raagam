@@ -146,19 +146,49 @@ Station hearts save favourites even before the station has been played.
 The player has large Previous/Play/Next controls; its radio view includes a
 station list, favourites and an explicit Off/15/30/60-minute sleep timer.
 
-**Online songs** searches Internet Archive recordings with licence metadata,
-then lets you open a recording and select individual songs. Online tracks use
-the existing music player, song queue, favourites, playlists and lock-screen
-controls. Source and licence links appear with the recording. Licence metadata
-is supplied by uploaders; it is not an independent rights verification, and
-commercial releases may be absent. No YouTube or commercial music subscription
-catalogue is integrated.
+**Free music** is an independent catalogue that works without existing audio
+files, a subscription, account or API key. It searches original releases published
+by **blocSonic** and hosted by Internet Archive, rather than arbitrary Tamil film
+uploads. The app lists only the publisher's `BSOG` and `BS45` release series in
+its Archive collection with recognised Creative Commons licence URLs. netBloc
+compilations are excluded because their track licences may differ from the
+compilation's artwork/booklet licence. This is not a commercial Tamil-film catalogue.
+
+Open **Browse free music** on Home or **Free music** in the sidebar/Library.
+Albums load immediately; search an artist or album, choose a style, or load more
+albums. Open a release to play any song, play the album, start at a random song,
+heart songs, add them to playlists or queue them. This uses the existing player,
+shuffle/repeat, song mixes and device media controls. Free music can also be
+selected as the starting screen under **Make it yours**.
+
+**Save offline** downloads the publisher's original MP3 unchanged into the same
+on-device storage used by imported songs. The button shows the file size; progress
+and cancellation are available, and a 64 MiB per-song limit prevents unexpectedly
+large downloads. Licence and publisher metadata are checked again before each
+download. Only complete audio responses are persisted. Storage failures are
+reported without replacing a working saved song or interrupting playback.
+
+Saved copies retain their song IDs, so existing favourites and playlists resolve
+to the local copy after reload. Online browsing cannot overwrite a saved copy.
+Saving a currently playing song leaves its active audio source alone; selecting
+it again or reopening the app uses the offline copy. **Saved songs** opens the
+on-device library. Removing a saved copy leaves the publisher's online release
+available; browser storage cleanup may remove local copies, so keep backups of
+important files.
+
+**Source, credits & licence** is available on the album and in Now Playing,
+including after offline saving. These are Creative Commons releases, including
+non-commercial/no-derivatives variants; retain the supplied credits and follow
+the displayed licence. The publisher's metadata is not an independent audit of
+all underlying rights. Sources: [blocSonic's licence explanation](https://blocsonic.com/creative-commons-music/)
+and the [Creative Commons BY-NC-ND 3.0 deed](https://creativecommons.org/licenses/by-nc-nd/3.0/).
+No YouTube or commercial subscription catalogue is integrated.
 Film songs has its own catalogue filter. Since freely shared film recordings are
 scarce, the page also offers shortcuts to Ajith, Ilaiyaraaja and 90s live radio.
 **Simbu Hits** is available directly in the player. Its public Zeno entry URL
 `https://stream.zeno.fm/01p3nvuq538uv` and alternate entry on `stream.zenolive.com`
 returned MP3 audio at 128 kbps on 16 December 2026, and browser playback was
-verified. Use **Simbu / STR** in Radio, the shortcut in Online songs, or search
+verified. Use **Simbu / STR** in Radio, the radio category, or search
 Silambarasan, Silambarasan TR, Simbu, STR, S.T.R. or Tamil spellings. The station
 supports favourites, recent listening and station navigation like other radio.
 Keep the public entry URLs rather than the short-lived signed CDN redirects.
