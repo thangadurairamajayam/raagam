@@ -19,8 +19,8 @@ export function storedTrack(track) {
 }
 
 export function isAvailableTrack(track) {
-  return Boolean(track && track.provider !== "blocsonic" &&
-    !/^indie:BS(?:OG|45)\d+:/i.test(track.id || "") && !isReligiousRadio(track));
+  return Boolean(track && !["blocsonic", "wikimedia-tamil", "blogswara"].includes(track.provider) &&
+    !/^(?:indie:BS(?:OG|45)\d+:|tamil-indie:)/i.test(track.id || "") && !isReligiousRadio(track));
 }
 
 // Saved songs keep their stream IDs; an online search must not replace a local

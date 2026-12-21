@@ -1,4 +1,4 @@
-import { storedTrack } from "./playerState.js";
+import { isAvailableTrack, storedTrack } from "./playerState.js";
 
 // App-managed music storage on this device. Audio never leaves the browser.
 const DB = "raagam-device-music";
@@ -41,7 +41,7 @@ export async function loadDeviceTracks() {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    return records.map((record) => ({
+    return records.filter(record => isAvailableTrack(record.metadata)).map((record) => ({
       ...record.metadata,
       src: URL.createObjectURL(record.file),
       cover: record.artwork ? URL.createObjectURL(record.artwork) : record.metadata.cover,

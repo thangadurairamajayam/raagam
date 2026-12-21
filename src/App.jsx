@@ -40,8 +40,7 @@ import { createTranslator } from "./lib/i18n.js";
 import { loadStationLayout, saveStationLayout, orderStations, toggleStationPin, moveStation, forgetStation, restoreStation } from "./lib/stationLayout.js";
 import { ConnectionBanner, FavoriteFeedback } from "./components/ListeningTools.jsx";
 import { useRadioMetadata } from "./lib/useRadioMetadata.js";
-import OnlineMusic, { MusicCredits } from "./components/OnlineMusic.jsx";
-import { downloadIndependentSong, findIndependentSong } from "./lib/independentMusic.js";
+import OnlineMusic from "./components/OnlineMusic.jsx";
 import listeningScene from "./assets/ilayaraja-music-nature-v3-reference-bw.jpg";
 import brandMark from "./assets/raagam-mark.svg";
 import { PersonalHome, ListeningPreferences } from "./components/PersonalExperience.jsx";
@@ -577,20 +576,8 @@ export default function SurMusicPlayer() {
   const shuffleHistory = useRef([]);
   const nativeHandlers = useRef({});
   const audioRef = useRef(null);
-  const offlineController = useRef(null);
-  const [offlineDownload, setOfflineDownload] = useState(null);
-  const [downloadPlaybackSource, setDownloadPlaybackSource] = useState(null);
-
   const currentEntry = currentIndex !== null ? queue[currentIndex] : null;
-  const resolvedCurrent = resolveTrack(currentEntry, tracks) || currentEntry;
-  // Saving the song being heard must not reload its audio mid-playback. The
-  // saved copy is used the next time it is selected, and after app reload.
-  const current = downloadPlaybackSource?.id === currentEntry?.id && resolvedCurrent
-    ? { ...resolvedCurrent, src: downloadPlaybackSource.src } : resolvedCurrent;
-  useEffect(() => {
-    if (downloadPlaybackSource && downloadPlaybackSource.id !== currentEntry?.id) setDownloadPlaybackSource(null);
-  }, [currentEntry?.id, downloadPlaybackSource]);
-  useEffect(() => () => offlineController.current?.controller.abort(), []);
+  const current = resolveTrack(currentEntry, tracks) || currentEntry;
   const audioPlaying = playingTrack?.id === current?.id && playingTrack?.src === current?.src;
   const radioSong = useRadioMetadata(current, Boolean(current?.live && isPlaying && audioPlaying && !buffering));
   const browserUnsupported = Boolean(current && unsupportedTrackId === current.id);
@@ -840,32 +827,6 @@ export default function SurMusicPlayer() {
     setTracks(prev => mergeLibraryTracks(prev, incoming));
   }
 
-  async function saveFreeSong(song) {
-    if (offlineController.current || tracks.some(track => track.id === song.id && track.source === "local")) return;
-    const controller = new AbortController();
-    const job = { controller, phase: "downloading" };offlineController.current = job;
-    const timeout = setTimeout(() => controller.abort(), 180000);
-    setOfflineDownload({ id: song.id, title: song.title, status: "downloading", received: 0, total: song.size || 0 });
-    try {
-      const { file, track } = await downloadIndependentSong(song, { signal: controller.signal,
-        onProgress: progress => setOfflineDownload(old => ({ ...old, ...progress })) });
-      if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
-      clearTimeout(timeout);job.phase = "saving";
-      setOfflineDownload(old => ({ ...old, status: "saving" }));
-      const metadata = { ...track, source: "local", onlineSrc: track.src, src: null, savedAt: Date.now() };
-      await saveDeviceTracks([file], [metadata]);
-      const active = playbackState.current;
-      if (active?.id === track.id && active.src) setDownloadPlaybackSource({ id: track.id, src: active.src });
-      addTracks([{ ...metadata, src: URL.createObjectURL(file) }]);
-      setOfflineDownload({ id: track.id, title: track.title, status: "done" });
-      navigator.storage?.persist?.().catch(() => {});
-    } catch (error) {
-      setOfflineDownload({ id: song.id, title: song.title, status: error.name === "AbortError" ? "cancelled" : "error",
-        error: error.name === "QuotaExceededError" ? "Not enough device storage. Remove some saved songs and try again." :
-          error.message === "Failed to fetch" ? "Couldn’t download this song. Check your connection and try again." : error.message });
-    } finally { clearTimeout(timeout);if (offlineController.current === job) offlineController.current = null; }
-  }
-
   async function rememberLocal(files, parsed) {
     addTracks(parsed);
     try {
@@ -894,10 +855,9 @@ export default function SurMusicPlayer() {
     try {
       await removeDeviceTrack(track.id);
       if (current?.id === track.id) setIsPlaying(false);
-      if (downloadPlaybackSource?.id === track.id) setDownloadPlaybackSource(null);
       setTracks((old) => old.filter((t) => t.id !== track.id));
       setQueue((old) => old.map((t) => t.id === track.id ? storedTrack(t) : t));
-      setNotice(findIndependentSong(track.id) ? "Offline copy removed. You can still find this song under Tamil songs." : "Removed from this device library. Your original file is unchanged.");
+      setNotice("Removed from this device library. Your original file is unchanged.");
       releaseDeviceTracks([track]);
     } catch {setError("Could not remove the saved song. Please try again.");}
   }
@@ -1459,7 +1419,6 @@ export default function SurMusicPlayer() {
   const visibleStations = useMemo(() => filterStations(radioOnlyFavorites ? favoriteStations : radioStations,
     { query: radioQuery, category: radioCategory, sort: radioSort }), [radioOnlyFavorites, favoriteStations, radioStations, radioQuery, radioCategory, radioSort]);
   const favoriteSongs = likedTracks.filter((t) => t.source !== "radio");
-  const savedIndependentIds = useMemo(() => new Set(tracks.filter(track => track.source === "local" && findIndependentSong(track.id)).map(track => track.id)), [tracks]);
   const personalFavorites = useMemo(() => playableSongs(favorites, tracks, taste), [favorites, tracks, taste]);
   const personalMix = useMemo(() => buildPersonalMix({ library: tracks, favorites, recent, taste, mode: preferences.mixMode }),
   [tracks, favorites, recent, taste, preferences.mixMode]);
@@ -1528,7 +1487,7 @@ export default function SurMusicPlayer() {
             <Icon size={18} /><span>{tx(label)}</span>
           </button>)}
           <button className={`sur-navbtn ${view === "online" ? "active" : ""}`} aria-current={view === "online" ? "page" : undefined}
-              onClick={() => setView("online")}><Globe size={18} /><span>{tx("Tamil songs")}</span></button>
+              onClick={() => setView("online")}><Globe size={18} /><span>{tx("Tamil movie albums")}</span></button>
         </nav>
         <nav className="sur-nav sur-nav-foot">
           <button className={`sur-navbtn ${view === "preferences" ? "active" : ""}`} onClick={() => setView("preferences")}><Settings2 size={18} /><span>{tx("Make it yours")}</span></button>
@@ -1576,7 +1535,7 @@ export default function SurMusicPlayer() {
             collections={songCollections} recentSongs={recentSongs} current={current} isPlaying={isPlaying}
             heroStation={heroStation} favoriteStations={favoriteStations} recentStations={recentStations} stationProps={stationProps}
             busy={libraryLoading || Boolean(scan)} onPlayMix={playPersonalMix}
-            onChooseSongs={() => setView("library")} onFreeMusic={() => setView("online")} onRadio={openRadioFor} onFavorites={() => setView("liked")} onSavedSongs={() => setView("saved-songs")} onSettings={() => setView("preferences")}
+            onChooseSongs={() => setView("library")} onMovieAlbums={() => setView("online")} onRadio={openRadioFor} onFavorites={() => setView("liked")} onSavedSongs={() => setView("saved-songs")} onSettings={() => setView("preferences")}
             continueTrack={continueSong} onContinue={() => {
               if (current?.id === continueSong?.id) setIsPlaying(true);else continueListening();
             }} renderSongs={(songs) => <TrackList tracks={songs} onPlay={(index) => playFrom(songs, index)} currentId={current?.id}
@@ -1604,7 +1563,7 @@ export default function SurMusicPlayer() {
           <div className="sur-sources">
             {[["All songs", "songs", Music2], ["Favourites", "liked", Heart], ["Albums", "albums", Disc3], ["Playlists", "playlists", ListMusic],
                 ["Up next", "queue", ListPlus], ["Music directors", "directors", UserRound], ["Actors", "actors", Clapperboard],
-                ["Genres", "genres", Tags], ["Tamil songs", "online", Globe],
+                ["Genres", "genres", Tags], ["Tamil movie albums", "online", Globe],
                 ["Tamil radio", "radio", RadioTower], ["Podcasts", "podcasts", Mic], ["My server", "server", Server]].map(([label, target, Icon]) =>
                 <button key={target} className="sur-source" onClick={() => {
                   setView(target);setSelected(null);setActivePlaylist(null);setOpenShow(null);
@@ -1781,7 +1740,7 @@ export default function SurMusicPlayer() {
                       setView("online");
                     }}>
 
-                      <Globe size={16} />{" "}{tx("Browse Tamil songs")}
+                      <Globe size={16} />{" "}{tx("Browse movie albums")}
                   </button>
                   </div>
                 </> :
@@ -1845,7 +1804,7 @@ export default function SurMusicPlayer() {
             {query.trim() === "" &&
               <p className="sur-empty">{tx("Find a station, a song or an artist. Explore the online catalogue for more music.")}</p>
               }
-            <button className="sur-btn" onClick={() => setView("online")}><Globe size={16} />{" "}{tx("Browse Tamil songs")}</button>
+            <button className="sur-btn" onClick={() => setView("online")}><Globe size={16} />{" "}{tx("Browse movie albums")}</button>
             {searchedStations.length > 0 && <section className="rg-radio-section" aria-label={tx("Station search results")}>
               <h2>{tx("Radio stations")}</h2><StationGrid stations={searchedStations} {...stationProps} />
             </section>}
@@ -1892,11 +1851,7 @@ export default function SurMusicPlayer() {
             onlyFavorites={radioOnlyFavorites} onOnlyFavorites={setRadioOnlyFavorites} layout={preferences.radioLayout} onLayout={radioLayout => updatePreferences({ radioLayout })} onResetFilters={resetRadioFilters}
             busy={radioBusy} message={radioMessage} onRefresh={() => runRadio("")} onOnline={() => setView("online")} />}
 
-        {view === "online" && <OnlineMusic current={current} isPlaying={isPlaying} onPause={() => setIsPlaying(false)}
-            liked={liked} onFavorite={song => toggleLike(song.id, song)} onAdd={setAddingTrack} onQueue={song => {addTracks([song]);enqueue(song);}}
-            onSave={saveFreeSong} onCancelSave={() => {if (offlineController.current?.phase === "downloading") offlineController.current.controller.abort();}}
-            savedIds={savedIndependentIds} download={offlineDownload} onSavedSongs={() => setView("saved-songs")} onRadio={() => openRadioFor("")}
-            onPlay={(songs, index) => {addTracks(songs);playFrom(songs, index);}} />}
+        {view === "online" && <OnlineMusic />}
 
         {view === "server" &&
             <>
@@ -2261,7 +2216,6 @@ export default function SurMusicPlayer() {
               {current.live && radioSong?.film && <p className="sur-now-artist">{tx("Film:")} {radioSong.film}</p>}
               {current.live && !radioSong && radioPlayback.phase === "live" && <p className="rg-song-unavailable">{tx("Song details aren’t shared by this station right now.")}</p>}
               {current.live && <button className="rg-now-share" onClick={() => setSharingStation(current)}><Share2 size={16} />{tx("Share station")}</button>}
-              {!current.live && <MusicCredits song={current} />}
               {current.album && current.album !== current.title &&
                 <p className="sur-now-album">
                   {tx(current.live ? `Live radio · ${radioQuality(current)}` : current.album)}

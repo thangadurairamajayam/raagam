@@ -145,7 +145,7 @@ export function RadioHome({ stations, favorites, recent, hero, current, isPlayin
       <span>{tx("raagam")}<small>{tx("Tamil radio & music")}</small></span></div>
     <header className="rg-page-heading"><div><p className="rg-eyebrow">{tx("RAAGAM · YOUR EVERYDAY SOUNDTRACK")}</p>
       <h1 className="sur-heading sur-display">{tx("A little nostalgia. A lot of music.")}</h1></div>
-      <button className="sur-btn rg-online-link" onClick={onOnline}><MusicNote />{" "}{tx("Tamil songs")}{" "}<ArrowRight size={15} /></button>
+      <button className="sur-btn rg-online-link" onClick={onOnline}><MusicNote />{" "}{tx("Tamil movie albums")}{" "}<ArrowRight size={15} /></button>
     </header>
     <section id="radio-browse" className="rg-radio-section" aria-label={tx("Browse stations")}>
       <div className="rg-section-heading"><h2>{tx("Find your station")}</h2>

@@ -14,22 +14,24 @@ const local = { id: "local:Album/song.mp3:128:99", filePath: "Album/song.mp3", f
   source: "local", title: "Song", src: "blob:audio", cover: "blob:cover" };
 const remote = { id: "archive:1", source: "archive", title: "Stream", src: "https://example.org/song.mp3" };
 
-test("the retired English catalogue cannot return through cached songs or restored lists", () => {
+test("retired independent catalogues cannot return through cached songs or restored lists", () => {
   const english = { ...remote, id: "indie:BSOG0008:old.mp3", title: "English release", provider: "blocsonic" };
   const savedEnglish = { ...english, source: "local", src: "blob:old" };
   const tamil = { ...remote, id: "tamil-indie:suttum-vizhi", title: "Suttum Vizhi Sudar", provider: "wikimedia-tamil" };
-  const entries = [english, savedEnglish, tamil, local];
-  data.set("sur.queue.v1", JSON.stringify({ queue: entries, currentIndex: 2 }));
+  const blogswara = { ...remote, id: "tamil-indie:blogswara-v3:01-romeo", provider: "blogswara", source: "local", src: "blob:romeo" };
+  const entries = [english, savedEnglish, tamil, blogswara, local];
+  data.set("sur.queue.v1", JSON.stringify({ queue: entries, currentIndex: 4 }));
   data.set("sur.favorites.v1", JSON.stringify(entries));
   data.set("sur.recent.v1", JSON.stringify(entries));
-  data.set("sur.resume.v1", JSON.stringify({ track: english, position: 45 }));
+  data.set("sur.resume.v1", JSON.stringify({ track: tamil, position: 45 }));
   data.set("sur.playlists.v1", JSON.stringify([{ id: "old", tracks: entries }]));
-  assert.deepEqual(loadQueue(), { queue: [tamil, local], currentIndex: 0 });
-  assert.deepEqual(loadFavorites(), [tamil, local]);
-  assert.deepEqual(loadRecent(), [tamil, local]);
-  assert.deepEqual(loadPlaylists()[0].tracks, [tamil, local]);
+  assert.deepEqual(loadQueue(), { queue: [local], currentIndex: 0 });
+  assert.deepEqual(loadFavorites(), [local]);
+  assert.deepEqual(loadRecent(), [local]);
+  assert.deepEqual(loadPlaylists()[0].tracks, [local]);
   assert.equal(loadResume(), null);
-  assert.deepEqual(mergeLibraryTracks([english], [savedEnglish, tamil, local]), [tamil, local]);
+  assert.deepEqual(mergeLibraryTracks([], entries), [local]);
+  assert.equal(resolveTrack({ ...blogswara, provider: undefined }, [blogswara]), null);
   assert.equal(resolveTrack({ ...english, provider: undefined }, [savedEnglish]), null);
 });
 
