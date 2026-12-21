@@ -114,7 +114,7 @@ html[lang=ta] .sur-bottomnav button { min-width:0; }
 html[lang=ta] .sur-btn { white-space:normal; line-height:1.6; }
 .rg-now-tabs { display:flex; gap:8px; margin:16px 0 10px; }
 .rg-now-tabs button { min-height:44px; }
-.rg-favorites-page,.rg-online-page { max-width:1180px; margin:0 auto; }
+.rg-favorites-page { max-width:1180px; margin:0 auto; }
 .rg-favorites-page h2 { font-size:20px; margin:24px 0 16px; }
 .rg-film-radio { margin:24px 0; padding:20px; border:1px solid #f2a93b38; border-radius:16px; background:linear-gradient(120deg,#332034dc,#1e1224dc); }
 .rg-film-radio > div:first-child { display:flex; align-items:flex-start; gap:12px; }
@@ -144,7 +144,6 @@ html[lang=ta] .sur-btn { white-space:normal; line-height:1.6; }
   .rg-mobile-brand small { display:block; font:500 10px 'Work Sans',sans-serif; letter-spacing:.4px; margin-top:7px; color:var(--muted); }
   .rg-page-heading { display:block; margin-bottom:18px; }
   .rg-page-heading h1 { font-size:27px; max-width:320px; }
-  .rg-online-link { margin-top:14px; }
   .rg-hero { gap:12px; padding:22px 18px; grid-template-columns:1.35fr .65fr; border-radius:16px; margin-bottom:26px; }
   .rg-hero-art { width:100%; align-self:start; margin-top:25px; }
   .rg-hero h2 { font-size:26px; overflow-wrap:anywhere; }

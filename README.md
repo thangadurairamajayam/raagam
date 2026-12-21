@@ -146,10 +146,8 @@ Station hearts save favourites even before the station has been played.
 The player has large Previous/Play/Next controls; its radio view includes a
 station list, favourites and an explicit Off/15/30/60-minute sleep timer.
 
-**Tamil movie albums** contains original Tamil film soundtracks. Search by film,
-composer or year, then open an album to browse its track list. The album and song
-links open the official Apple Music pages, which offer 30-second previews and
-full playback for subscribers. The Radio tab plays broadcaster-selected tracks.
+Listen to Tamil film music in the **Radio** tab. Each broadcaster chooses its
+playlist. **Library → Albums** groups files imported from this device.
 
 
 ## Other library options

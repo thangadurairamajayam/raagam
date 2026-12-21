@@ -17,7 +17,7 @@ export function sanitizePreferences(value) {
   const p = value && typeof value === "object" ? value : {};
   return {
     name: typeof p.name === "string" ? p.name.slice(0, 30) : "",
-    start: choice(p.start, ["for-you", "radio", "liked", "library", "online"], DEFAULT_PREFERENCES.start),
+    start: choice(p.start === "online" ? "radio" : p.start, ["for-you", "radio", "liked", "library"], DEFAULT_PREFERENCES.start),
     theme: choice(p.theme, ["ilayaraja", "nature", "dark"], DEFAULT_PREFERENCES.theme),
     largeText: p.largeText === true,
     language: choice(p.language, ["en", "ta"], "en"),

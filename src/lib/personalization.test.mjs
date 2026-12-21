@@ -11,6 +11,8 @@ test("listening preferences preserve false and zero values and validate damaged 
   savePreferences({ name: "Tamil listener", start: "radio", shuffle: false, keepPlaying: false, volume: 0, repeat: "one", theme: "dark" });
   assert.deepEqual(loadPreferences(), { ...DEFAULT_PREFERENCES, name: "Tamil listener", start: "radio", shuffle: false,
     keepPlaying: false, volume: 0, repeat: "one", theme: "dark" });
+  data.set("raagam.preferences.v1", JSON.stringify({ start: "online", volume: 0 }));
+  assert.deepEqual(loadPreferences(), { ...DEFAULT_PREFERENCES, start: "radio", volume: 0 });
   data.set("raagam.preferences.v1", JSON.stringify({ start: "bogus", theme: "bogus", volume: "loud", name: {}, repeat: 7 }));
   assert.deepEqual(loadPreferences(), { ...DEFAULT_PREFERENCES });
   data.set("raagam.preferences.v1", "broken json");

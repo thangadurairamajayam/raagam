@@ -138,14 +138,13 @@ export function SleepTimer({ minutes, left, onChange }) {
 }
 
 export function RadioHome({ stations, favorites, recent, hero, current, isPlaying, radioPlayback, radioSong, liked, onPlay, onFavorite, onShare, pinnedStations, onPinStation, onMoveStation,
-  query, onQuery, category, onCategory, sort, onSort, onlyFavorites, onOnlyFavorites, layout, onLayout, onResetFilters, busy, message, onRefresh, onOnline }) {
+  query, onQuery, category, onCategory, sort, onSort, onlyFavorites, onOnlyFavorites, layout, onLayout, onResetFilters, busy, message, onRefresh }) {
   const { t: tx } = useI18n();
   return <div className="rg-radio-home">
     <div className="rg-mobile-brand sur-display" aria-label={tx("Raagam — Tamil radio & music")}><img src={brandMark} alt="" />
       <span>{tx("raagam")}<small>{tx("Tamil radio & music")}</small></span></div>
     <header className="rg-page-heading"><div><p className="rg-eyebrow">{tx("RAAGAM · YOUR EVERYDAY SOUNDTRACK")}</p>
       <h1 className="sur-heading sur-display">{tx("A little nostalgia. A lot of music.")}</h1></div>
-      <button className="sur-btn rg-online-link" onClick={onOnline}><MusicNote />{" "}{tx("Tamil movie albums")}{" "}<ArrowRight size={15} /></button>
     </header>
     <section id="radio-browse" className="rg-radio-section" aria-label={tx("Browse stations")}>
       <div className="rg-section-heading"><h2>{tx("Find your station")}</h2>
@@ -183,4 +182,3 @@ export function RadioHome({ stations, favorites, recent, hero, current, isPlayin
     </section>
   </div>;
 }
-function MusicNote() {return <AudioLines size={17} />;}

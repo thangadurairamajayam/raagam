@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback, createContext, useContext } from "react";
-import { Play, Pause, SkipBack, SkipForward, Heart, Search, Home, Volume2, VolumeX, Music2, Disc3, UserRound, Tags, FolderPlus, Globe, Loader2, ArrowLeft, ShieldCheck, Clapperboard, RadioTower, Shuffle, Repeat, Repeat1, ListMusic, Plus, Trash2, ListPlus, Share2, Download, History, Moon, Mic, Rss, ChevronDown, ChevronUp, Server, KeyRound, LogOut, MoreHorizontal, Settings2 } from "lucide-react";
+import { Play, Pause, SkipBack, SkipForward, Heart, Search, Home, Volume2, VolumeX, Music2, Disc3, UserRound, Tags, FolderPlus, Loader2, ArrowLeft, ShieldCheck, Clapperboard, RadioTower, Shuffle, Repeat, Repeat1, ListMusic, Plus, Trash2, ListPlus, Share2, Download, History, Moon, Mic, Rss, ChevronDown, ChevronUp, Server, KeyRound, LogOut, MoreHorizontal, Settings2 } from "lucide-react";
 
 import { pickLocalFiles, buildLocalTracks } from "./lib/localLibrary.js";
 import {
@@ -40,7 +40,6 @@ import { createTranslator } from "./lib/i18n.js";
 import { loadStationLayout, saveStationLayout, orderStations, toggleStationPin, moveStation, forgetStation, restoreStation } from "./lib/stationLayout.js";
 import { ConnectionBanner, FavoriteFeedback } from "./components/ListeningTools.jsx";
 import { useRadioMetadata } from "./lib/useRadioMetadata.js";
-import OnlineMusic from "./components/OnlineMusic.jsx";
 import listeningScene from "./assets/ilayaraja-music-nature-v3-reference-bw.jpg";
 import brandMark from "./assets/raagam-mark.svg";
 import { PersonalHome, ListeningPreferences } from "./components/PersonalExperience.jsx";
@@ -1482,12 +1481,10 @@ export default function SurMusicPlayer() {
         </div>
         <nav className="sur-nav" aria-label={tx("Main navigation")}>
           {NAV_ITEMS.map(([label, target, Icon]) => <button key={target}
-              className={`sur-navbtn ${view === target || target === "library" && !["for-you", "radio", "liked", "search", "online", "preferences"].includes(view) ? "active" : ""}`}
+              className={`sur-navbtn ${view === target || target === "library" && !["for-you", "radio", "liked", "search", "preferences"].includes(view) ? "active" : ""}`}
               aria-current={view === target ? "page" : undefined} onClick={() => {setView(target);setSelected(null);}}>
             <Icon size={18} /><span>{tx(label)}</span>
           </button>)}
-          <button className={`sur-navbtn ${view === "online" ? "active" : ""}`} aria-current={view === "online" ? "page" : undefined}
-              onClick={() => setView("online")}><Globe size={18} /><span>{tx("Tamil movie albums")}</span></button>
         </nav>
         <nav className="sur-nav sur-nav-foot">
           <button className={`sur-navbtn ${view === "preferences" ? "active" : ""}`} onClick={() => setView("preferences")}><Settings2 size={18} /><span>{tx("Make it yours")}</span></button>
@@ -1501,7 +1498,7 @@ export default function SurMusicPlayer() {
       <main className="sur-main" inert={nowOpen ? "" : undefined}>
         <div className="rg-utility-bar"><LanguageSwitch language={preferences.language} onChange={(language) => updatePreferences({ language })} /></div>
         <ConnectionBanner onSavedSongs={() => setView("saved-songs")} />
-        {!["for-you", "radio", "online", "preferences"].includes(view) && <div className="sur-topbar">
+        {!["for-you", "radio", "preferences"].includes(view) && <div className="sur-topbar">
           <div className="sur-searchwrap">
             <Search size={15} />
             <input
@@ -1535,7 +1532,7 @@ export default function SurMusicPlayer() {
             collections={songCollections} recentSongs={recentSongs} current={current} isPlaying={isPlaying}
             heroStation={heroStation} favoriteStations={favoriteStations} recentStations={recentStations} stationProps={stationProps}
             busy={libraryLoading || Boolean(scan)} onPlayMix={playPersonalMix}
-            onChooseSongs={() => setView("library")} onMovieAlbums={() => setView("online")} onRadio={openRadioFor} onFavorites={() => setView("liked")} onSavedSongs={() => setView("saved-songs")} onSettings={() => setView("preferences")}
+            onChooseSongs={() => setView("library")} onRadio={openRadioFor} onFavorites={() => setView("liked")} onSavedSongs={() => setView("saved-songs")} onSettings={() => setView("preferences")}
             continueTrack={continueSong} onContinue={() => {
               if (current?.id === continueSong?.id) setIsPlaying(true);else continueListening();
             }} renderSongs={(songs) => <TrackList tracks={songs} onPlay={(index) => playFrom(songs, index)} currentId={current?.id}
@@ -1563,7 +1560,7 @@ export default function SurMusicPlayer() {
           <div className="sur-sources">
             {[["All songs", "songs", Music2], ["Favourites", "liked", Heart], ["Albums", "albums", Disc3], ["Playlists", "playlists", ListMusic],
                 ["Up next", "queue", ListPlus], ["Music directors", "directors", UserRound], ["Actors", "actors", Clapperboard],
-                ["Genres", "genres", Tags], ["Tamil movie albums", "online", Globe],
+                ["Genres", "genres", Tags],
                 ["Tamil radio", "radio", RadioTower], ["Podcasts", "podcasts", Mic], ["My server", "server", Server]].map(([label, target, Icon]) =>
                 <button key={target} className="sur-source" onClick={() => {
                   setView(target);setSelected(null);setActivePlaylist(null);setOpenShow(null);
@@ -1729,21 +1726,9 @@ export default function SurMusicPlayer() {
                 </div>
               </div>
               {activeCollection.tracks.length === 0 ?
-              <>
-                  <p className="sur-empty" style={{ padding: "6px 0" }}>{tx("Nothing by")}{" "}
-                  {activeCollection.name}{" "}{tx("in your library yet.")}
-                </p>
-                  <div className="sur-actions">
-                    <button
-                    className="sur-btn"
-                    onClick={() => {
-                      setView("online");
-                    }}>
-
-                      <Globe size={16} />{" "}{tx("Browse movie albums")}
-                  </button>
-                  </div>
-                </> :
+              <p className="sur-empty" style={{ padding: "6px 0" }}>{tx("Nothing by")}{" "}
+                {activeCollection.name}{" "}{tx("in your library yet.")}
+              </p> :
 
               <>
                   <div className="sur-actions">
@@ -1802,9 +1787,8 @@ export default function SurMusicPlayer() {
             <>
             <h1 className="sur-heading sur-display">{tx("Search")}</h1>
             {query.trim() === "" &&
-              <p className="sur-empty">{tx("Find a station, a song or an artist. Explore the online catalogue for more music.")}</p>
+              <p className="sur-empty">{tx("Find a station, a song or an artist.")}</p>
               }
-            <button className="sur-btn" onClick={() => setView("online")}><Globe size={16} />{" "}{tx("Browse movie albums")}</button>
             {searchedStations.length > 0 && <section className="rg-radio-section" aria-label={tx("Station search results")}>
               <h2>{tx("Radio stations")}</h2><StationGrid stations={searchedStations} {...stationProps} />
             </section>}
@@ -1849,9 +1833,7 @@ export default function SurMusicPlayer() {
             hero={heroStation} {...stationProps} query={radioQuery} onQuery={value => {setRadioQuery(value);if (value.trim()) setRadioCategory("all");}}
             category={radioCategory} onCategory={setRadioCategory} sort={radioSort} onSort={setRadioSort}
             onlyFavorites={radioOnlyFavorites} onOnlyFavorites={setRadioOnlyFavorites} layout={preferences.radioLayout} onLayout={radioLayout => updatePreferences({ radioLayout })} onResetFilters={resetRadioFilters}
-            busy={radioBusy} message={radioMessage} onRefresh={() => runRadio("")} onOnline={() => setView("online")} />}
-
-        {view === "online" && <OnlineMusic />}
+            busy={radioBusy} message={radioMessage} onRefresh={() => runRadio("")} />}
 
         {view === "server" &&
             <>
