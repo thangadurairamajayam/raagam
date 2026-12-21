@@ -1,5 +1,4 @@
-import { storedTrack } from "./playerState.js";
-import { isReligiousRadio } from "./radio.js";
+import { storedTrack, isAvailableTrack } from "./playerState.js";
 
 // Playlists, persisted locally. Only track metadata is stored — for local files
 // the blob URL dies with the session, so those entries re-link when the folder
@@ -8,7 +7,7 @@ import { isReligiousRadio } from "./radio.js";
 const KEY = "sur.playlists.v1";
 
 const musicPlaylists = (playlists) => playlists.filter((p) => p && Array.isArray(p.tracks))
-  .map((p) => ({ ...p, tracks: p.tracks.filter((track) => track && !isReligiousRadio(track)) }));
+  .map((p) => ({ ...p, tracks: p.tracks.filter(isAvailableTrack) }));
 
 export function loadPlaylists() {
   try {

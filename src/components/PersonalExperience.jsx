@@ -22,8 +22,8 @@ export function PersonalHome({ preferences, onPreferences, mix, favoriteCount, c
     </header>
     <HomeShortcuts onRadio={onRadio} onFavorites={onFavorites} onLibrary={onSavedSongs} />
     <section className="rg-free-callout" aria-label={tx("Build your music collection")}><Headphones size={26} />
-      <div><h2>{tx("No music files? Start your free collection.")}</h2><p>{tx("Choose independent songs, make playlists and save music for offline listening.")}</p></div>
-      <button className="sur-btn primary" onClick={onFreeMusic}>{tx("Browse free music")}<ArrowRight size={16} /></button></section>
+      <div><h2>{tx("Tamil independent music")}</h2><p>{tx("Independent Tamil recordings you can play and save offline.")}</p></div>
+      <button className="sur-btn primary" onClick={onFreeMusic}>{tx("Browse Tamil songs")}<ArrowRight size={16} /></button></section>
     <DiscoveryHero station={heroStation} stationProps={stationProps} name={preferences.name} hasHistory={hasRadioHistory} />
     <SoundPicker preferences={preferences} onChange={onPreferences} />
 
@@ -96,7 +96,7 @@ export function ListeningPreferences({ preferences, onChange, onBack, onReset, t
         onChange={(e) => onChange({ name: e.target.value })} /></label>
       <label>{tx("Open Raagam on")}<select aria-label={tx("Starting screen")} value={preferences.start} onChange={(e) => onChange({ start: e.target.value })}>
         <option value="for-you">{tx("For You")}</option><option value="radio">{tx("Radio")}</option><option value="liked">{tx("Favourites")}</option><option value="library">{tx("Library")}</option>
-        <option value="online">{tx("Free music")}</option>
+        <option value="online">{tx("Tamil songs")}</option>
       </select></label>
       <label>{tx("Background")}<select aria-label={tx("Background")} value={preferences.theme} onChange={(e) => onChange({ theme: e.target.value })}>
         <option value="ilayaraja">{tx("Ilaiyaraaja")}</option><option value="nature">{tx("Nature")}</option><option value="dark">{tx("Plain dark")}</option>

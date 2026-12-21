@@ -1,5 +1,4 @@
-import { storedTrack, resolveTrack } from "./playerState.js";
-import { isReligiousRadio } from "./radio.js";
+import { storedTrack, resolveTrack, isAvailableTrack } from "./playerState.js";
 
 // Recently played, persisted between sessions.
 //
@@ -31,11 +30,11 @@ const slim = storedTrack;
 
 export function loadRecent() {
   const entries = read(RECENT_KEY, []);
-  return Array.isArray(entries) ? entries.filter((entry) => entry && !isReligiousRadio(entry)) : [];
+  return Array.isArray(entries) ? entries.filter(isAvailableTrack) : [];
 }
 
 export function pushRecent(track) {
-  if (!track || isReligiousRadio(track)) return loadRecent();
+  if (!isAvailableTrack(track)) return loadRecent();
   const entry = slim(track);
   const rest = loadRecent().filter((t) => t.id !== entry.id);
   const next = [entry, ...rest].slice(0, MAX_RECENT);
@@ -47,14 +46,14 @@ export const clearRecent = () => write(RECENT_KEY, []);
 
 /** Where the last track had got to, so the app can offer to carry on. */
 export function saveResume(track, position) {
-  if (!track || track.live) return;
+  if (!isAvailableTrack(track) || track.live) return;
   write(RESUME_KEY, { track: slim(track), position: Math.floor(position || 0), at: Date.now() });
 }
 
 export function loadResume() {
   const saved = read(RESUME_KEY, null);
   // Anything under half a minute in isn't worth resuming.
-  if (!saved?.track || saved.position < 30) return null;
+  if (!isAvailableTrack(saved?.track) || saved.position < 30) return null;
   return saved;
 }
 

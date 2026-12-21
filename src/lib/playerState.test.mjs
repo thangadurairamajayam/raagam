@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { storedTrack, resolveTrack, mergeLibraryTracks, loadQueue, saveQueue, loadFavorites, saveFavorites,
   removeQueueTrack, moveQueueTrack } from "./playerState.js";
 import { savePlaylists, loadPlaylists, importPlaylistFile } from "./playlists.js";
-import { loadRecent, pushRecent } from "./history.js";
+import { loadRecent, pushRecent, loadResume } from "./history.js";
 
 const data = new Map();
 globalThis.localStorage = {
@@ -13,6 +13,25 @@ globalThis.localStorage = {
 const local = { id: "local:Album/song.mp3:128:99", filePath: "Album/song.mp3", fileKey: "Album/song.mp3:128:99",
   source: "local", title: "Song", src: "blob:audio", cover: "blob:cover" };
 const remote = { id: "archive:1", source: "archive", title: "Stream", src: "https://example.org/song.mp3" };
+
+test("the retired English catalogue cannot return through cached songs or restored lists", () => {
+  const english = { ...remote, id: "indie:BSOG0008:old.mp3", title: "English release", provider: "blocsonic" };
+  const savedEnglish = { ...english, source: "local", src: "blob:old" };
+  const tamil = { ...remote, id: "tamil-indie:suttum-vizhi", title: "Suttum Vizhi Sudar", provider: "wikimedia-tamil" };
+  const entries = [english, savedEnglish, tamil, local];
+  data.set("sur.queue.v1", JSON.stringify({ queue: entries, currentIndex: 2 }));
+  data.set("sur.favorites.v1", JSON.stringify(entries));
+  data.set("sur.recent.v1", JSON.stringify(entries));
+  data.set("sur.resume.v1", JSON.stringify({ track: english, position: 45 }));
+  data.set("sur.playlists.v1", JSON.stringify([{ id: "old", tracks: entries }]));
+  assert.deepEqual(loadQueue(), { queue: [tamil, local], currentIndex: 0 });
+  assert.deepEqual(loadFavorites(), [tamil, local]);
+  assert.deepEqual(loadRecent(), [tamil, local]);
+  assert.deepEqual(loadPlaylists()[0].tracks, [tamil, local]);
+  assert.equal(loadResume(), null);
+  assert.deepEqual(mergeLibraryTracks([english], [savedEnglish, tamil, local]), [tamil, local]);
+  assert.equal(resolveTrack({ ...english, provider: undefined }, [savedEnglish]), null);
+});
 
 test("downloaded music replaces stale streams after reload while retaining playlist and favourite IDs", () => {
   const saved = { ...remote, source: "local", src: "blob:saved", licenceUrl: "https://creativecommons.org/licenses/by/4.0/", pageUrl: "https://archive.org/details/example" };

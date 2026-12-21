@@ -18,11 +18,17 @@ export function storedTrack(track) {
   return copy;
 }
 
+export function isAvailableTrack(track) {
+  return Boolean(track && track.provider !== "blocsonic" &&
+    !/^indie:BS(?:OG|45)\d+:/i.test(track.id || "") && !isReligiousRadio(track));
+}
+
 // Saved songs keep their stream IDs; an online search must not replace a local
 // copy, and restored downloads must replace stale remote entries after reload.
 export function mergeLibraryTracks(existing, incoming) {
-  const tracks = new Map(existing.map(track => [track.id, track]));
+  const tracks = new Map(existing.filter(isAvailableTrack).map(track => [track.id, track]));
   for (const track of incoming) {
+    if (!isAvailableTrack(track)) continue;
     const current = tracks.get(track.id);
     if (!current || (track.source === "local" && current.source !== "local")) tracks.set(track.id, track);
   }
@@ -30,19 +36,19 @@ export function mergeLibraryTracks(existing, incoming) {
 }
 
 export function resolveTrack(entry, library) {
-  if (!entry || isReligiousRadio(entry)) return null;
+  if (!isAvailableTrack(entry)) return null;
   const found = library.find((track) => track.id === entry.id ||
     (entry.source === "local" && track.source === "local" &&
       (entry.fileKey ? track.fileKey === entry.fileKey :
         track.filePath === entry.id?.replace(/^local:/, "").replace(/:\d+$/, ""))));
-  if (found) return isReligiousRadio(found) ? null : refreshRadioStation(found);
+  if (found) return isAvailableTrack(found) ? refreshRadioStation(found) : null;
   return entry.source !== "local" && entry.src && !entry.src.startsWith("blob:") ? refreshRadioStation(entry) : null;
 }
 
 export function loadQueue() {
   const saved = read("sur.queue.v1", {});
   const entries = Array.isArray(saved.queue) ? saved.queue.flatMap((track, index) =>
-    track && typeof track.id === "string" && !isReligiousRadio(track) ? [{ track, index }] : []) : [];
+    isAvailableTrack(track) && typeof track.id === "string" ? [{ track, index }] : []) : [];
   const queue = entries.map(({ track }) => track);
   const selected = entries.findIndex(({ index }) => index === saved.currentIndex);
   const currentIndex = selected >= 0 ? selected : queue.length ? 0 : null;
@@ -51,7 +57,7 @@ export function loadQueue() {
 export const saveQueue = (queue, currentIndex) => write("sur.queue.v1", { queue: queue.map(storedTrack), currentIndex });
 export function loadFavorites() {
   const entries = read("sur.favorites.v1", []);
-  return Array.isArray(entries) ? entries.filter((t) => t && typeof t.id === "string" && !isReligiousRadio(t)) : [];
+  return Array.isArray(entries) ? entries.filter((t) => isAvailableTrack(t) && typeof t.id === "string") : [];
 }
 export const saveFavorites = (entries) => write("sur.favorites.v1", entries.map(storedTrack));
 
